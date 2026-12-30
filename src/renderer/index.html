@@ -8,40 +8,41 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <header class="titlebar">
+    <svg class="app-mark" viewBox="0 0 24 24" aria-hidden="true">
+      <defs><linearGradient id="pulseGradient" x1="0" x2="1"><stop offset="0" stop-color="#22c98f"/><stop offset="1" stop-color="#29b8e6"/></linearGradient></defs>
+      <rect width="24" height="24" rx="6" fill="#0f1518" stroke="none"/>
+      <path d="M3.500 12.700h3.800l2.600-6.500 3.700 12.500 2.700-7.500 1.200 1.500h3" stroke="url(#pulseGradient)" stroke-width="2.200"/>
+    </svg>
+    <span>NetPulse Bridge</span>
+  </header>
+
   <div class="app-shell">
     <aside class="sidebar">
-      <div class="brand">
-        <img src="assets/logo.png" alt="" class="brand-logo" />
-        <div>
-          <div class="brand-name">NetPulse Bridge</div>
-          <div class="brand-sub" id="lblVersion"></div>
-        </div>
-      </div>
-
       <nav class="nav" aria-label="Bölümler">
         <button class="nav-item active" data-view="home">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1.500 1.500 0 0 1-1.500 1.500H14.500V15h-5v5.500h-4A1.500 1.500 0 0 1 4 19z"/></svg>
           <span>Ana Sayfa</span>
         </button>
         <button class="nav-item" data-view="sites">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c3.200 2.600 3.200 14.400 0 17M12 3.500c-3.200 2.600-3.200 14.400 0 17"/></svg>
           <span>Siteler</span>
         </button>
         <button class="nav-item" data-view="phone">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.200"/><path d="M11 18h2"/></svg>
           <span>Telefon</span>
         </button>
         <button class="nav-item" data-view="help">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0 5 5L11 20a2.1 2.1 0 0 1-3-3z"/><path d="M14.5 6.5L17 4a4.5 4.5 0 0 1 3 3l-2.500 2.500"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.700 6.300a1 1 0 0 0 0 1.400l1.600 1.600a1 1 0 0 0 1.400 0l3.200-3.200a5.600 5.600 0 0 1-7.400 7.400l-6.700 6.700a2 2 0 0 1-2.900-2.900l6.700-6.700a5.600 5.600 0 0 1 7.400-7.400z"/></svg>
           <span>Sorun Giderme</span>
         </button>
-        <button class="nav-item" data-view="settings">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+        <button class="nav-item nav-bottom" data-view="settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.500h8.500M17.500 7.500H20M4 16.500h2.500M11.500 16.500H20"/><circle cx="15" cy="7.500" r="2.500"/><circle cx="9" cy="16.500" r="2.500"/></svg>
           <span>Ayarlar</span>
         </button>
       </nav>
 
-      <div class="side-status" id="sideStatus">
+      <div class="side-status">
         <i class="status-dot" id="sideDot"></i>
         <span id="sideText">Kapalı</span>
       </div>
@@ -57,43 +58,52 @@
           <button class="btn-secondary" id="btnBannerFix">Sorunu Bul ve Düzelt</button>
         </div>
 
-        <div class="home-grid">
-          <div class="card connect-card">
-            <button class="connect-orb state-idle" id="btnConnectOrb">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M7 6.500a8 8 0 1 0 10 0"/></svg>
-              <span id="orbLabel">BAĞLAN</span>
+        <div class="hero" id="hero">
+          <div class="hero-row">
+            <button class="power" id="btnConnectOrb">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500v8M7.200 6.800a7.500 7.500 0 1 0 9.600 0"/></svg>
+              <span id="orbLabel">Bağlan</span>
             </button>
-            <div class="connect-text" aria-live="polite">
-              <div class="connect-title" id="statusTitle">Kapalı</div>
-              <div class="connect-sub" id="statusSub">Bağlanmak için düğmeye bas</div>
+            <div class="hero-text" aria-live="polite">
+              <div class="hero-title" id="statusTitle">Kapalı</div>
+              <div class="hero-sub" id="statusSub">Bağlanmak için düğmeye bas</div>
             </div>
-            <button class="btn-primary wide" id="btnLaunchDiscord">Discord'u Aç</button>
+            <button class="btn-primary btn-large" id="btnLaunchDiscord">Discord'u Aç</button>
           </div>
+          <!-- Her canlı ölçümde çizgiden bir nabız geçer; ölçüm cevapsız kalırsa geçmez -->
+          <svg class="trace" id="heroTrace" viewBox="0 0 900 60" preserveAspectRatio="none" aria-hidden="true">
+            <defs><linearGradient id="traceGradient" gradientUnits="userSpaceOnUse" x1="0" x2="900" y1="0" y2="0"><stop offset="0" stop-color="#22c98f"/><stop offset="1" stop-color="#29b8e6"/></linearGradient></defs>
+            <path class="trace-flat" d="M0 34H900"/>
+            <path class="trace-line" d="M0 34H96l12-20 18 38 13-26 8 8H321l12-20 18 38 13-26 8 8H546l12-20 18 38 13-26 8 8H771l12-20 18 38 13-26 8 8H900"/>
+            <path class="trace-beat" pathLength="100" d="M0 34H96l12-20 18 38 13-26 8 8H321l12-20 18 38 13-26 8 8H546l12-20 18 38 13-26 8 8H771l12-20 18 38 13-26 8 8H900"/>
+          </svg>
+        </div>
 
+        <div class="home-grid">
           <div class="card">
             <div class="card-head">
               <h2>Siteler</h2>
               <button class="btn-link" id="btnRefreshServices">Yenile</button>
             </div>
             <ul class="service-list" id="serviceList"></ul>
-            <button class="btn-link add-site" id="btnGoSites">+ Başka bir site ekle</button>
+            <button class="btn-link add-site" id="btnGoSites">Başka bir site ekle</button>
           </div>
-        </div>
 
-        <div class="card">
-          <h2>Kolay kullanım</h2>
-          <label class="setting">
-            <span><b>Windows ile başlat</b><small>Bilgisayar açılınca arka planda hazır bekler</small></span>
-            <input type="checkbox" class="switch" data-startup />
-          </label>
-          <label class="setting">
-            <span><b>Açılınca kendiliğinden bağlan</b><small>Düğmeye basmana gerek kalmaz</small></span>
-            <input type="checkbox" class="switch" data-config="autoConnect" />
-          </label>
-          <label class="setting">
-            <span><b>Bağlanınca Discord'u aç</b><small>Discord zaten açıksa dokunmaz</small></span>
-            <input type="checkbox" class="switch" data-config="launchDiscordOnConnect" />
-          </label>
+          <div class="card">
+            <h2>Arka planda çalışma</h2>
+            <label class="setting">
+              <span><b>Windows ile başlat</b><small>Bilgisayar açılınca pencere açmadan başlar</small></span>
+              <input type="checkbox" class="switch" data-startup />
+            </label>
+            <label class="setting">
+              <span><b>Açılınca bağlan</b><small>Düğmeye basmana gerek kalmaz</small></span>
+              <input type="checkbox" class="switch" data-config="autoConnect" />
+            </label>
+            <label class="setting">
+              <span><b>Kapatınca arka planda çalış</b><small>Saatin yanındaki simgede devam eder</small></span>
+              <input type="checkbox" class="switch" data-config="minimizeToTray" />
+            </label>
+          </div>
         </div>
 
         <details class="card" id="detailsLive">
@@ -106,8 +116,8 @@
             <div><small>Aktarılan veri</small><b id="statBytes">0 B</b></div>
           </div>
           <div class="chart-legend">
-            <span><i class="dot dot-emerald"></i>Genel gecikme</span>
-            <span><i class="dot dot-cyan"></i>Discord'a bağlanma süresi</span>
+            <span><i class="dot dot-general" id="legendGeneral"></i>Genel gecikme</span>
+            <span><i class="dot dot-discord" id="legendDiscord"></i>Discord'a bağlanma süresi</span>
             <span>son 30 ölçüm, ms</span>
           </div>
           <canvas id="pingChart"></canvas>
@@ -219,39 +229,51 @@
       <section class="view" id="view-settings">
         <h1>Ayarlar</h1>
 
+        <h2 class="group-title">Arka planda çalışma</h2>
         <div class="card">
-          <h2>Başlangıç</h2>
           <label class="setting">
-            <span><b>Windows ile başlat</b><small id="lblStartupHint">Yönetici izni gerekmez</small></span>
+            <span><b>Windows ile başlat</b><small>Bilgisayar açılınca pencere açmadan, saatin yanında başlar. Yönetici izni gerekmez.</small></span>
             <input type="checkbox" class="switch" data-startup />
           </label>
           <label class="setting">
-            <span><b>Açılınca kendiliğinden bağlan</b></span>
+            <span><b>Açılınca bağlan</b><small>Kapalıysa açılışta yalnızca hazır bekler</small></span>
             <input type="checkbox" class="switch" data-config="autoConnect" />
           </label>
           <label class="setting">
-            <span><b>Bağlanınca Discord'u aç</b></span>
+            <span><b>Kapatınca arka planda çalış</b><small>Kapalıysa pencereyi kapatmak bağlantıyı da keser</small></span>
+            <input type="checkbox" class="switch" data-config="minimizeToTray" />
+          </label>
+          <label class="setting">
+            <span><b>Bildirim göster</b><small>Arka plandayken bağlantı kurulunca, kopunca ve düzelince</small></span>
+            <input type="checkbox" class="switch" data-config="notificationsEnabled" />
+          </label>
+        </div>
+
+        <h2 class="group-title">Bağlantı</h2>
+        <div class="card">
+          <label class="setting">
+            <span><b>Bağlanınca Discord'u aç</b><small>Discord zaten açıksa dokunmaz</small></span>
             <input type="checkbox" class="switch" data-config="launchDiscordOnConnect" />
           </label>
           <label class="setting">
             <span><b>Discord açılınca bağlan</b><small>Discord'u kendi simgesinden açtığında NetPulse da bağlanır</small></span>
             <input type="checkbox" class="switch" data-config="autoTriggerDiscord" />
           </label>
-        </div>
-
-        <div class="card">
-          <h2>Çalışma</h2>
           <label class="setting">
             <span><b>Kopunca kendiliğinden düzelt</b><small>Discord'a ulaşılamazsa çalışan başka bir yönteme geçer</small></span>
             <input type="checkbox" class="switch" data-config="watchdogEnabled" />
           </label>
+        </div>
+
+        <h2 class="group-title">Görünüm</h2>
+        <div class="card">
           <label class="setting">
-            <span><b>Pencereyi kapatınca arka planda çalış</b><small>Kapalıysa pencereyi kapatmak bağlantıyı da keser</small></span>
-            <input type="checkbox" class="switch" data-config="minimizeToTray" />
-          </label>
-          <label class="setting">
-            <span><b>Bildirim göster</b><small>Bağlantı kurulunca, kopunca ve düzelince</small></span>
-            <input type="checkbox" class="switch" data-config="notificationsEnabled" />
+            <span><b>Tema</b></span>
+            <select id="selectTheme" class="text-input select-compact">
+              <option value="system">Windows ile aynı</option>
+              <option value="light">Açık</option>
+              <option value="dark">Koyu</option>
+            </select>
           </label>
         </div>
 
@@ -308,6 +330,11 @@
           <h3>Sıfırla</h3>
           <button class="btn-danger" id="btnReset">Tüm ayarları varsayılana döndür</button>
         </details>
+
+        <div class="about">
+          <span id="lblVersion"></span>
+          <button class="btn-link" id="btnProjectPage">Yenilikler ve kaynak kod</button>
+        </div>
       </section>
     </main>
   </div>
@@ -320,14 +347,29 @@
     <h2>NetPulse'a hoş geldin</h2>
     <p id="welcomeText">Hattına en uygun ayarı bulup bağlanacağım. Genellikle birkaç saniye sürer. Bunları da ayarlayayım mı?</p>
     <div id="welcomeOptions">
-      <label class="setting"><span><b>Windows ile başlat</b></span><input type="checkbox" class="switch" id="welcomeStartup" checked /></label>
-      <label class="setting"><span><b>Açılınca kendiliğinden bağlan</b></span><input type="checkbox" class="switch" id="welcomeAutoConnect" checked /></label>
+      <label class="setting"><span><b>Windows ile başlat</b><small>Pencere açmadan, saatin yanında</small></span><input type="checkbox" class="switch" id="welcomeStartup" checked /></label>
+      <label class="setting"><span><b>Açılınca bağlan</b></span><input type="checkbox" class="switch" id="welcomeAutoConnect" checked /></label>
       <label class="setting"><span><b>Bağlanınca Discord'u aç</b></span><input type="checkbox" class="switch" id="welcomeDiscord" /></label>
     </div>
     <ul class="repair-list" id="welcomeSteps" aria-live="polite"></ul>
     <div class="dialog-actions">
       <button class="btn-ghost" id="btnWelcomeSkip">Şimdi değil</button>
       <button class="btn-primary" id="btnWelcomeStart">Ayarla ve bağlan</button>
+    </div>
+  </dialog>
+
+  <!-- İLK KAPATIŞ -->
+  <dialog id="closeDialog" class="dialog">
+    <h2>NetPulse arka planda çalışsın mı?</h2>
+    <p>Pencere kapanır, bağlantın açık kalır. Simgesini saatin yanında bulursun, görünmüyorsa oradaki ok işaretine tıkla.</p>
+    <label class="setting" id="closeStartupRow">
+      <span><b>Windows ile başlat</b><small>Bilgisayar açılınca da pencere açmadan bağlanır</small></span>
+      <input type="checkbox" class="switch" id="closeStartup" checked />
+    </label>
+    <p class="hint">Seçimin hatırlanır, Ayarlar'dan değiştirebilirsin.</p>
+    <div class="dialog-actions">
+      <button class="btn-secondary" id="btnCloseQuit">Tamamen kapat</button>
+      <button class="btn-primary" id="btnCloseBackground">Arka planda çalış</button>
     </div>
   </dialog>
 

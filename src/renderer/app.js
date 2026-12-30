@@ -86,35 +86,35 @@ $$('.nav-item').forEach((b) => b.addEventListener('click', () => openView(b.data
 // --- Durum ---
 function describe(snap) {
   if (snap.state === 'connecting') {
-    return { orb: 'busy', label: 'İPTAL', dot: 'warn', title: 'Bağlanıyor...', sub: "Discord'a ulaşılıyor" };
+    return { orb: 'busy', label: 'İptal', dot: 'warn', title: 'Bağlanıyor', sub: "Discord'a ulaşılıyor" };
   }
   if (snap.state === 'tuning') {
-    return { orb: 'busy', label: 'İPTAL', dot: 'warn', title: 'Ayarlanıyor...', sub: 'Hattına en uygun yöntem aranıyor' };
+    return { orb: 'busy', label: 'İptal', dot: 'warn', title: 'Ayarlanıyor', sub: 'Hattına en uygun yöntem aranıyor' };
   }
   if (snap.state === 'error') {
-    return { orb: 'error', label: 'TEKRAR DENE', dot: 'bad', title: 'Bağlanamadı', sub: '', banner: snap.lastError };
+    return { orb: 'error', label: 'Yeniden', dot: 'bad', title: 'Bağlanamadı', sub: 'Yeniden denemek için düğmeye bas', banner: snap.lastError };
   }
   if (snap.state === 'connected') {
     if (snap.health === 'degraded') {
       return {
-        orb: 'warn', label: 'KES', dot: 'warn', title: "Discord'a ulaşılamıyor", sub: 'Denemeye devam ediyor',
+        orb: 'warn', label: 'Kes', dot: 'warn', title: "Discord'a ulaşılamıyor", sub: 'Denemeye devam ediyor',
         banner: "NetPulse açık ama Discord'a ulaşamıyor. Discord'da genel bir kesinti de olabilir."
       };
     }
     if (snap.health === 'offline') {
       return {
-        orb: 'warn', label: 'KES', dot: 'warn', title: 'İnternet yok', sub: 'İnternet gelince kendiliğinden toparlanacak',
+        orb: 'warn', label: 'Kes', dot: 'warn', title: 'İnternet yok', sub: 'İnternet gelince kendiliğinden toparlanacak',
         banner: 'İnternet bağlantısı yok. Modemini ve kablonu/Wi-Fi bağlantını kontrol et.'
       };
     }
-    return { orb: 'connected', label: 'KES', dot: 'ok', title: 'Bağlı', sub: formatDuration(Date.now() - snap.connectedAt) };
+    return { orb: 'connected', label: 'Kes', dot: 'ok', title: 'Bağlı', sub: formatDuration(Date.now() - snap.connectedAt) };
   }
-  return { orb: 'idle', label: 'BAĞLAN', dot: '', title: 'Kapalı', sub: 'Bağlanmak için düğmeye bas' };
+  return { orb: 'idle', label: 'Bağlan', dot: '', title: 'Kapalı', sub: 'Bağlanmak için düğmeye bas' };
 }
 
 function renderStatus() {
   const view = describe(appState);
-  $('btnConnectOrb').className = `connect-orb state-${view.orb}`;
+  $('hero').className = `hero state-${view.orb}`;
   $('orbLabel').textContent = view.label;
   if ($('statusTitle').textContent !== view.title) $('statusTitle').textContent = view.title;
   if ($('statusSub').textContent !== view.sub) $('statusSub').textContent = view.sub;
@@ -133,9 +133,10 @@ function serviceStatus(service) {
 function serviceRow(service, extra) {
   const status = serviceStatus(service);
   return el('li', {},
-    el('i', { className: `status-dot ${status.dot}` }),
+    el('i', { className: 'site-tile', textContent: service.name[0].toLocaleUpperCase('tr'), ariaHidden: 'true' }),
     el('b', { textContent: service.name, title: service.host }),
     el('span', { className: status.cls, textContent: status.text }),
+    el('i', { className: `status-dot ${status.dot}` }),
     extra);
 }
 
@@ -161,7 +162,7 @@ function renderState(snap) {
   appState = snap;
   const cfg = snap.config;
 
-  $('lblVersion').textContent = `Sürüm ${snap.version}`;
+  $('lblVersion').textContent = `NetPulse Bridge ${snap.version}`;
   renderStatus();
   renderServices(snap.services);
 
@@ -170,6 +171,8 @@ function renderState(snap) {
     input.checked = snap.startup.enabled;
     input.disabled = !snap.startup.supported;
   });
+
+  $('selectTheme').value = cfg.theme;
 
   // Gelişmiş
   $$('[data-mode]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === cfg.mode)));
@@ -427,7 +430,10 @@ function appendLog(entry) {
 $('detailsLogs').addEventListener('toggle', () => { $('logStream').scrollTop = $('logStream').scrollHeight; });
 $('btnClearLogs').addEventListener('click', () => api.clearLogs());
 
-// --- Ayarlar: Gelişmiş ---
+// --- Ayarlar ---
+$('selectTheme').addEventListener('change', (e) => saveConfig({ theme: e.target.value }));
+$('btnProjectPage').addEventListener('click', () => api.openProjectPage());
+
 async function offerAdminRestart(reason = 'TUN modu için', options) {
   const ok = await askConfirm({
     title: 'Yönetici izni gerekiyor',
@@ -500,7 +506,7 @@ function drawChart() {
   const ctx = canvas.getContext('2d');
   ctx.scale(dpr, dpr);
   ctx.font = '12px "Segoe UI", sans-serif';
-  ctx.fillStyle = '#9aa8bd';
+  ctx.fillStyle = getComputedStyle(canvas).color;
 
   if (samples.length < 2) {
     ctx.fillText('Ölçüm bekleniyor...', 12, h / 2);
@@ -513,7 +519,7 @@ function drawChart() {
   const values = samples.flatMap((s) => [s.gamePingMs, s.discordPingMs]).filter((v) => v !== null);
   const max = Math.max(40, Math.ceil((Math.max(0, ...values) * 1.15) / 20) * 20);
 
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+  ctx.strokeStyle = 'rgba(128, 145, 158, 0.22)';
   for (let i = 0; i <= 4; i++) {
     const y = top + (plotH / 4) * i;
     ctx.beginPath();
@@ -538,8 +544,8 @@ function drawChart() {
     ctx.lineWidth = 2;
     ctx.stroke();
   };
-  line('discordPingMs', '#06b6d4');
-  line('gamePingMs', '#10b981');
+  line('discordPingMs', getComputedStyle($('legendDiscord')).backgroundColor);
+  line('gamePingMs', getComputedStyle($('legendGeneral')).backgroundColor);
 }
 
 function renderTelemetry(data) {
@@ -549,10 +555,34 @@ function renderTelemetry(data) {
   $('statDiscord').textContent = ms(data.latest.discordPingMs);
   $('statJitter').textContent = ms(data.gameStats.jitter);
   if (appState) renderTraffic(data.proxyStats);
+  if (data.latest.discordPingMs !== null) beat();
   drawChart();
+}
+
+/** Ana ekrandaki çizgiden bir nabız geçirir. */
+function beat() {
+  const trace = $('heroTrace');
+  trace.classList.remove('beat');
+  trace.getBoundingClientRect(); // animasyonun baştan başlaması için
+  trace.classList.add('beat');
 }
 $('detailsLive').addEventListener('toggle', drawChart);
 window.addEventListener('resize', drawChart);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawChart);
+
+// --- İlk kapatış ---
+api.onAskClose(() => {
+  if ($('closeDialog').open) return;
+  $('closeStartupRow').hidden = !appState.startup.supported;
+  $('closeDialog').showModal();
+  $('btnCloseBackground').focus();
+});
+function answerClose(background) {
+  $('closeDialog').close();
+  api.closeChoice({ background, startup: appState.startup.supported ? $('closeStartup').checked : undefined });
+}
+$('btnCloseBackground').addEventListener('click', () => answerClose(true));
+$('btnCloseQuit').addEventListener('click', () => answerClose(false));
 
 // --- İlk kurulum ---
 function finishWelcome() {

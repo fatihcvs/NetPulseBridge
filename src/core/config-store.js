@@ -21,7 +21,8 @@ const DEFAULT_CONFIG = Object.freeze({
   launchDiscordOnConnect: false,
   notificationsEnabled: true,
   onboarded: false, // İlk kurulum ekranı tamamlandı mı
-  trayHintShown: false
+  closeAsked: false, // Pencere ilk kez kapatılırken "arka planda çalışsın mı" soruldu mu
+  theme: 'system' // 'system' | 'light' | 'dark'
 });
 
 const BOOLEAN_KEYS = Object.keys(DEFAULT_CONFIG).filter((k) => typeof DEFAULT_CONFIG[k] === 'boolean');
@@ -34,6 +35,7 @@ function sanitizeConfig(raw) {
   const merged = { ...DEFAULT_CONFIG, ...(raw && typeof raw === 'object' ? raw : {}) };
   if (!['proxy', 'tun'].includes(merged.mode)) merged.mode = DEFAULT_CONFIG.mode;
   if (!['record', 'segment', 'both'].includes(merged.strategy)) merged.strategy = DEFAULT_CONFIG.strategy;
+  if (!['system', 'light', 'dark'].includes(merged.theme)) merged.theme = DEFAULT_CONFIG.theme;
   if (typeof merged.dohServer !== 'string' || !merged.dohServer.trim()) merged.dohServer = 'auto';
   for (const key of BOOLEAN_KEYS) merged[key] = Boolean(merged[key]);
 

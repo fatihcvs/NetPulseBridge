@@ -25,6 +25,8 @@ contextBridge.exposeInMainWorld('netpulse', {
   copyReport: () => ipcRenderer.invoke('np:copyReport'),
   resetConfig: () => ipcRenderer.invoke('np:resetConfig'),
   setStartup: (enabled) => ipcRenderer.invoke('np:setStartup', enabled),
+  closeChoice: (choice) => ipcRenderer.invoke('np:closeChoice', choice),
+  openProjectPage: () => ipcRenderer.invoke('np:openProjectPage'),
   restartAsAdmin: (options) => ipcRenderer.invoke('np:restartAsAdmin', options),
   installAutostart: () => ipcRenderer.invoke('np:installAutostart'),
   removeAutostart: () => ipcRenderer.invoke('np:removeAutostart'),
@@ -34,6 +36,7 @@ contextBridge.exposeInMainWorld('netpulse', {
   copyText: (text) => ipcRenderer.invoke('np:copyText', text),
 
   onStatus: (cb) => subscribe('np:status', cb),
+  onAskClose: (cb) => subscribe('np:askClose', cb),
   onTelemetry: (cb) => subscribe('np:telemetry', cb),
   onLog: (cb) => subscribe('np:log', cb),
   onLogsCleared: (cb) => subscribe('np:logsCleared', cb),

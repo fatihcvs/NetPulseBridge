@@ -14,13 +14,14 @@ const { measureProxyOverhead } = require('../src/core/telemetry');
 let nextPort = 23800;
 
 /** Gerçek proxy sunucusu + sahte ağ kontrolleri. `net` nesnesi testin ortasında değiştirilebilir. */
-function setup(t, config = {}, overrides = {}) {
+function setup(t, config = {}, overrides = {}, options = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'np-health-'));
   const store = new ConfigStore(path.join(dir, 'config.json'));
   store.update({ mode: 'proxy', proxyPort: (nextPort += 20), watchdogEnabled: false, ...config });
   const world = { working: ['record', 'both'], internet: true, discordRunning: false, launched: 0, tried: [] };
   const proxyCalls = [];
   const manager = new EngineManager(store, {
+    ...options,
     systemProxy: { apply: (p) => proxyCalls.push(`apply:${p}`), restore: () => { proxyCalls.push('restore'); return true; } },
     probes: {
       viaProxy: async (host) => {
@@ -79,6 +80,29 @@ test('without internet the connection waits and recovers when it returns', async
   manager.on('health', (h) => changes.push(`${h.previous}>${h.health}`));
   await manager.recheckNow();
   assert.deepEqual(changes, ['offline>ok']);
+});
+
+test('after a boot without internet it connects by itself, even with the watchdog off', async (t) => {
+  const { manager, world } = setup(t, {}, {}, { offlinePollMs: 10 });
+  world.internet = false;
+  await manager.connect();
+  assert.equal(manager.health, 'offline');
+  assert.ok(manager.offlineTimer);
+  const recovered = new Promise((r) => manager.on('health', (h) => h.health === 'ok' && r()));
+  world.internet = true;
+  await recovered;
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(manager.offlineTimer, null, 'polling must stop once the internet is back');
+});
+
+test('disconnecting while waiting for the internet stops the wait', async (t) => {
+  const { manager, world } = setup(t, {}, {}, { offlinePollMs: 10 });
+  world.internet = false;
+  await manager.connect();
+  await manager.disconnect();
+  world.internet = true;
+  await new Promise((r) => setTimeout(r, 40));
+  assert.deepEqual([manager.offlineTimer, manager.state], [null, 'idle']);
 });
 
 test('recovery switches only to a method that works, and does nothing while offline', async (t) => {

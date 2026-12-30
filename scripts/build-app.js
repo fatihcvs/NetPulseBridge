@@ -43,6 +43,14 @@ async function main() {
     fs.rmSync(existingDataBackup, { recursive: true, force: true });
     copyDirRecursive(appDataDir, existingDataBackup);
   }
+  if (fs.existsSync(EXE_OUT)) {
+    try {
+      fs.closeSync(fs.openSync(EXE_OUT, 'r+'));
+    } catch {
+      // Çalışan uygulamanın dosyalarını yarım silmektense hiç başlama
+      throw new Error(`${EXE_OUT} şu anda çalışıyor. Saatin yanındaki simgeden kapatıp yeniden dene.`);
+    }
+  }
   if (fs.existsSync(APP_OUT)) {
     fs.rmSync(APP_OUT, { recursive: true, force: true });
   }

@@ -44,7 +44,7 @@ function cancelledError() {
 }
 
 class EngineManager extends EventEmitter {
-  constructor(configStore = new ConfigStore(), { systemProxy = new SystemProxy(), probes = {} } = {}) {
+  constructor(configStore = new ConfigStore(), { systemProxy = new SystemProxy(), probes = {}, offlinePollMs = 5000 } = {}) {
     super();
     this.configStore = configStore;
     this.systemProxy = systemProxy;
@@ -75,6 +75,9 @@ class EngineManager extends EventEmitter {
     this._operation = 0; // her bağlan/kes işleminde artar; eskiyen işlem kendini iptal eder
     this._pending = null;
     this._recoverAfter = 0;
+    this._recovering = false;
+    this.offlinePollMs = offlinePollMs;
+    this.offlineTimer = null;
     this.autoTriggerTimer = null;
     this.lastDiscordSeen = false;
 
@@ -152,6 +155,7 @@ class EngineManager extends EventEmitter {
   stopAllMonitors() {
     this.telemetry.stop();
     this.watchdog.stop();
+    this._stopWaitingForInternet();
     if (this.autoTriggerTimer) {
       clearInterval(this.autoTriggerTimer);
       this.autoTriggerTimer = null;
@@ -302,7 +306,7 @@ class EngineManager extends EventEmitter {
   async resetConfig() {
     await this.disconnect();
     this.configStore.reset();
-    this.configStore.update({ onboarded: true, trayHintShown: true });
+    this.configStore.update({ onboarded: true, closeAsked: true });
     this.log('info', 'Tüm ayarlar varsayılana döndürüldü.');
     return this.updateConfig({});
   }
@@ -382,6 +386,33 @@ class EngineManager extends EventEmitter {
     this.health = health;
     this.emit('health', { health, previous });
     this._emitStatus();
+    if (health === 'offline') this._waitForInternet();
+  }
+
+  /**
+   * İnternet yokken (ör. Windows yeni açıldı, Wi-Fi henüz bağlanmadı) sık aralıkla yalnızca
+   * interneti yoklar ve gelir gelmez Discord bağlantısını doğrular.
+   */
+  _waitForInternet() {
+    if (this.offlineTimer) return;
+    let checking = false;
+    this.offlineTimer = setInterval(async () => {
+      if (this.state !== 'connected' || this.health !== 'offline') return this._stopWaitingForInternet();
+      if (checking) return;
+      checking = true;
+      try {
+        if (await this.probes.internet()) await this.recheckNow();
+      } catch (err) {
+        this.log('warn', `İnternet yoklanamadı: ${err.message}`);
+      } finally {
+        checking = false;
+      }
+    }, this.offlinePollMs);
+  }
+
+  _stopWaitingForInternet() {
+    clearInterval(this.offlineTimer);
+    this.offlineTimer = null;
   }
 
   async _fail(err) {
@@ -556,7 +587,16 @@ class EngineManager extends EventEmitter {
 
   /** Bekçi iki kez üst üste başarısız olunca çağrılır: önce interneti, sonra diğer yöntemleri dener. */
   async _recover() {
-    if (this.state !== 'connected' || Date.now() < this._recoverAfter) return;
+    if (this._recovering || this.state !== 'connected' || Date.now() < this._recoverAfter) return;
+    this._recovering = true;
+    try {
+      await this._searchWorkingStrategy();
+    } finally {
+      this._recovering = false;
+    }
+  }
+
+  async _searchWorkingStrategy() {
     const op = this._operation;
     if (!(await this.probes.internet())) {
       if (op === this._operation) this._setHealth('offline');

@@ -1,5 +1,5 @@
 #define MyAppName "NetPulse Bridge"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.2.0"
 #define MyAppPublisher "NetPulse"
 #define MyAppExeName "NetPulse Bridge.exe"
 
@@ -53,5 +53,49 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 
+[UninstallRun]
+; Arka planda çalışıyorsa düzgünce kapat (Windows proxy ayarı da eski haline döner)
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--quit"; Flags: runhidden waituntilterminated; RunOnceId: "QuitRunningApp"
+
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\data\electron-cache"
+
+[Code]
+var
+  ForcedClose: Boolean;
+
+function AppExe: String;
+begin
+  Result := ExpandConstant('{app}\{#MyAppExeName}');
+end;
+
+{ Güncellemede uygulama arka planda açık olabilir. 1.2.0 ve sonrası --quit ile düzgünce kapanır;
+  eski sürümler bunu bilmediği için kapatılır ve Windows proxy ayarı kurulumdan sonra geri alınır. }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Version: Int64;
+  Code: Integer;
+  Path: String;
+begin
+  Result := '';
+  if not FileExists(AppExe) then
+    Exit;
+  if GetPackedVersion(AppExe, Version) and (ComparePackedVersion(Version, PackVersionComponents(1, 2, 0, 0)) >= 0) then
+    Exec(AppExe, '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
+
+  Path := AppExe;
+  StringChangeEx(Path, '''', '''''', True);
+  if Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -Command "$p = @(Get-Process | Where-Object { $_.Path -eq ''' + Path + ''' }); ' +
+    'if ($p.Count) { $p | Stop-Process -Force; $p | Wait-Process -Timeout 5; exit 9 }"',
+    '', SW_HIDE, ewWaitUntilTerminated, Code) then
+    ForcedClose := Code = 9;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Code: Integer;
+begin
+  if (CurStep = ssPostInstall) and ForcedClose then
+    Exec(AppExe, '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;

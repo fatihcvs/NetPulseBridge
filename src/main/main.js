@@ -3,7 +3,6 @@
 const path = require('path');
 const os = require('os');
 const fs = require('fs');
-const zlib = require('zlib');
 const { spawn } = require('child_process');
 const {
   app,
@@ -12,6 +11,7 @@ const {
   Menu,
   ipcMain,
   nativeImage,
+  nativeTheme,
   shell,
   clipboard,
   powerMonitor
@@ -39,6 +39,10 @@ app.setPath('sessionData', ELECTRON_CACHE);
 app.setPath('cache', ELECTRON_CACHE);
 
 const { EngineManager } = require('../core/engine-manager');
+const { renderTrayPng } = require('./tray-icon');
+
+const PROJECT_PAGE = 'https://github.com/fatihcvs/NetPulseBridge';
+const TITLEBAR_HEIGHT = 40;
 
 const SMOKE_TEST = process.argv.includes('--smoke-test');
 // Windows açılışında: pencere göstermeden tepside başla
@@ -46,112 +50,25 @@ const START_HIDDEN = process.argv.includes('--hidden');
 // Yönetici olarak yeniden başlatıldıktan sonra kaldığı yerden bağlan
 const CONNECT_ON_START = process.argv.includes('--connect');
 const STARTUP_ARGS = ['--hidden'];
+// Kurulum ve kaldırma sırasında: arka planda çalışan örneği düzgünce kapat ve bitmesini bekle
+const QUIT_RUNNING = process.argv.includes('--quit');
 
 let mainWindow = null;
 let tray = null;
 let isQuitting = false;
 const engine = new EngineManager();
 
-// --- Programatik yüksek kaliteli PNG durum ikonu üreticisi (sıfır dış bağımlılık) ---
-const CRC_TABLE = (() => {
-  const table = new Uint32Array(256);
-  for (let i = 0; i < 256; i++) {
-    let c = i;
-    for (let k = 0; k < 8; k++) {
-      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+const statusIcons = new Map();
+function getStatusIcon(state) {
+  if (!statusIcons.has(state)) {
+    const icon = nativeImage.createEmpty();
+    for (const scaleFactor of [1, 1.25, 1.5, 2, 3]) {
+      const size = 16 * scaleFactor;
+      icon.addRepresentation({ scaleFactor, width: size, height: size, buffer: renderTrayPng(state, size) });
     }
-    table[i] = c >>> 0;
+    statusIcons.set(state, icon);
   }
-  return table;
-})();
-
-function crc32(buf) {
-  let c = 0xffffffff;
-  for (let i = 0; i < buf.length; i++) {
-    c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
-  }
-  return (c ^ 0xffffffff) >>> 0;
-}
-
-function pngChunk(type, data) {
-  const typeBuf = Buffer.from(type, 'ascii');
-  const lenBuf = Buffer.alloc(4);
-  lenBuf.writeUInt32BE(data.length, 0);
-  const crcBuf = Buffer.alloc(4);
-  crcBuf.writeUInt32BE(crc32(Buffer.concat([typeBuf, data])), 0);
-  return Buffer.concat([lenBuf, typeBuf, data, crcBuf]);
-}
-
-function createStatusIcon(state = 'idle') {
-  const size = 32;
-  const palette = {
-    connected: [16, 185, 129], // emerald
-    connecting: [245, 158, 11], // amber
-    tuning: [6, 182, 212], // cyan
-    error: [239, 68, 68], // red
-    idle: [100, 116, 139] // slate
-  };
-  const [ar, ag, ab] = palette[state] || palette.idle;
-
-  const raw = Buffer.alloc(size * (1 + size * 4));
-  const cx = (size - 1) / 2;
-  const cy = (size - 1) / 2;
-
-  for (let y = 0; y < size; y++) {
-    const rowStart = y * (1 + size * 4);
-    raw[rowStart] = 0;
-    for (let x = 0; x < size; x++) {
-      const dx = x - cx;
-      const dy = y - cy;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      const px = rowStart + 1 + x * 4;
-
-      if (dist <= 15) {
-        // Koyu yuvarlatılmış taban
-        let r = 11;
-        let g = 15;
-        let b = 25;
-        let a = 255;
-
-        // Dış parlak halka
-        if (dist >= 11.2 && dist <= 13.8) {
-          r = ar;
-          g = ag;
-          b = ab;
-        } else if (dist <= 6.2) {
-          // İç nabız çekirdeği
-          const glow = 1 - dist / 6.2;
-          r = Math.min(255, Math.round(ar + (255 - ar) * glow * 0.35));
-          g = Math.min(255, Math.round(ag + (255 - ag) * glow * 0.35));
-          b = Math.min(255, Math.round(ab + (255 - ab) * glow * 0.35));
-        } else if (dist > 13.8) {
-          a = Math.max(0, Math.round((15 - dist) / 1.2 * 255));
-        }
-
-        raw[px] = r;
-        raw[px + 1] = g;
-        raw[px + 2] = b;
-        raw[px + 3] = a;
-      }
-    }
-  }
-
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0);
-  ihdr.writeUInt32BE(size, 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // RGBA
-  ihdr[10] = 0;
-  ihdr[11] = 0;
-  ihdr[12] = 0;
-
-  const png = Buffer.concat([
-    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    pngChunk('IHDR', ihdr),
-    pngChunk('IDAT', zlib.deflateSync(raw)),
-    pngChunk('IEND', Buffer.alloc(0))
-  ]);
-  return nativeImage.createFromBuffer(png);
+  return statusIcons.get(state);
 }
 
 let cachedBrandIcon = null;
@@ -168,7 +85,7 @@ function getBrandIcon() {
       }
     }
   }
-  return createStatusIcon('idle');
+  return getStatusIcon('idle');
 }
 
 function showWindow() {
@@ -179,6 +96,7 @@ function showWindow() {
 }
 
 async function quitApp() {
+  if (isQuitting) return;
   isQuitting = true;
   engine.stopAllMonitors();
   await engine.disconnect();
@@ -207,7 +125,7 @@ function updateTrayAndIcon(snapshot = { state: 'idle' }) {
   if (key === trayKey) return;
   trayKey = key;
 
-  tray.setImage(iconState === 'idle' ? getBrandIcon() : createStatusIcon(iconState));
+  tray.setImage(getStatusIcon(iconState));
   tray.setToolTip(`NetPulse Bridge — ${label}`);
 
   const isActive = ['connected', 'connecting', 'tuning'].includes(snapshot.state);
@@ -226,12 +144,12 @@ function updateTrayAndIcon(snapshot = { state: 'idle' }) {
       checked: startup.enabled,
       enabled: startup.supported,
       click: (item) => {
-        setStartup(item.checked);
+        chooseStartup(item.checked);
         engine._emitStatus();
       }
     },
     { label: 'Pencereyi Göster', click: showWindow },
-    { label: 'Çıkış', click: quitApp }
+    { label: 'Tamamen Kapat', click: quitApp }
   ]));
 }
 
@@ -256,6 +174,27 @@ function setStartup(enabled) {
   if (!isPackagedApp()) return getStartupState();
   app.setLoginItemSettings({ openAtLogin: Boolean(enabled), enabled: true, path: process.execPath, args: STARTUP_ARGS });
   return getStartupState();
+}
+
+/**
+ * Kullanıcının "Windows ile başlat" seçimi. Açılırken otomatik bağlanma da açılır; yoksa uygulama
+ * arka planda hiçbir şey yapmadan beklerdi. İstenirse Ayarlar'dan ayrıca kapatılabilir.
+ */
+function chooseStartup(enabled) {
+  const startup = setStartup(enabled);
+  if (startup.enabled) engine.configStore.update({ autoConnect: true });
+  return startup;
+}
+
+// --- Görünüm ---
+function windowColors() {
+  return nativeTheme.shouldUseDarkColors
+    ? { background: '#0a0d0f', symbols: '#e9eef1' }
+    : { background: '#e6eaed', symbols: '#12181c' };
+}
+
+function applyTheme() {
+  nativeTheme.themeSource = engine.configStore.getAll().theme;
 }
 
 /** Arayüze giden durum: motorun durumu + pencereye/kuruluma ait bilgiler */
@@ -323,16 +262,20 @@ async function restartAsAdmin({ mode } = {}) {
 }
 
 function createWindow() {
+  const colors = windowColors();
   mainWindow = new BrowserWindow({
     width: 1040,
     height: 740,
     minWidth: 860,
     minHeight: 600,
-    backgroundColor: '#0b0f19',
+    backgroundColor: colors.background,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: colors.background, symbolColor: colors.symbols, height: TITLEBAR_HEIGHT - 1 },
     title: 'NetPulse Bridge',
     icon: getBrandIcon(),
     autoHideMenuBar: true,
-    show: !SMOKE_TEST && !START_HIDDEN,
+    show: false,
+    paintWhenInitiallyHidden: !START_HIDDEN, // arka planda başlarken boşuna çizim yapma
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -345,15 +288,23 @@ function createWindow() {
 
   mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 
+  // Boş pencere yanıp sönmesin: içerik hazır olunca göster
+  mainWindow.once('ready-to-show', () => {
+    if (!SMOKE_TEST && !START_HIDDEN) showWindow();
+  });
+
   mainWindow.on('close', (event) => {
     const cfg = engine.configStore.getAll();
+    if (!isQuitting && !SMOKE_TEST && cfg.minimizeToTray && !cfg.closeAsked && mainWindow.isVisible() && !mainWindow.webContents.isCrashed()) {
+      // İlk kapatışta seçimi kullanıcıya bırak; cevap np:closeChoice ile gelir
+      event.preventDefault();
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.webContents.send('np:askClose');
+      return;
+    }
     if (!isQuitting && !SMOKE_TEST && cfg.minimizeToTray) {
       event.preventDefault();
       mainWindow.hide();
-      if (!cfg.trayHintShown) {
-        engine.configStore.update({ trayHintShown: true });
-        notify('NetPulse arka planda çalışıyor', 'Saatin yanındaki simgeden açabilir veya kapatabilirsin.', true);
-      }
       return;
     }
     if (!isQuitting && !SMOKE_TEST) {
@@ -373,7 +324,7 @@ function createWindow() {
   mainWindow.on('show', () => {
     if (SMOKE_TEST) return;
     engine.setForeground(true);
-    engine.checkServices();
+    if (engine.state === 'idle' || engine.state === 'connected') engine.checkServices();
   });
   mainWindow.on('restore', () => engine.setForeground(true));
   mainWindow.on('hide', () => engine.setForeground(false));
@@ -405,13 +356,31 @@ function registerIpc() {
   ipcMain.handle('np:connect', (_e, mode) => engine.connect(mode));
   ipcMain.handle('np:disconnect', () => engine.disconnect());
   ipcMain.handle('np:autoTune', () => engine.autoTune());
-  ipcMain.handle('np:updateConfig', async (_e, patch) => decorate(await engine.updateConfig(patch)));
-  ipcMain.handle('np:resetConfig', async () => decorate(await engine.resetConfig()));
+  ipcMain.handle('np:updateConfig', async (_e, patch) => {
+    // Ayarlar'dan seçim yapıldıysa ilk kapatışta tekrar sorma
+    const snapshot = await engine.updateConfig('minimizeToTray' in patch ? { ...patch, closeAsked: true } : patch);
+    applyTheme();
+    return decorate(snapshot);
+  });
+  ipcMain.handle('np:resetConfig', async () => {
+    const snapshot = await engine.resetConfig();
+    applyTheme();
+    return decorate(snapshot);
+  });
   ipcMain.handle('np:setStartup', (_e, enabled) => {
-    const startup = setStartup(enabled);
+    const startup = chooseStartup(enabled);
     engine._emitStatus();
     return startup;
   });
+  ipcMain.handle('np:closeChoice', async (_e, { background, startup }) => {
+    engine.configStore.update({ closeAsked: true, minimizeToTray: Boolean(background) });
+    if (!background) return quitApp();
+    if (startup !== undefined) chooseStartup(startup);
+    engine._emitStatus();
+    if (mainWindow) mainWindow.hide();
+    notify('NetPulse arka planda çalışıyor', 'Saatin yanındaki simgeden açabilir veya tamamen kapatabilirsin.', true);
+  });
+  ipcMain.handle('np:openProjectPage', () => shell.openExternal(PROJECT_PAGE));
   ipcMain.handle('np:checkSite', (_e, input) => engine.checkSite(input));
   ipcMain.handle('np:checkServices', () => engine.checkServices());
   ipcMain.handle('np:repair', () => engine.repair());
@@ -488,15 +457,33 @@ function registerIpc() {
 
 // Tekil örnek kilidi (smoke test hariç)
 const gotLock = SMOKE_TEST ? true : app.requestSingleInstanceLock();
-if (!gotLock) {
+if (QUIT_RUNNING) {
+  const deadline = Date.now() + 10000;
+  const waitForExit = (closed) => {
+    if (closed) engine.restoreSystemProxy(); // zorla kapatılmış bir oturumdan kaldıysa
+    if (closed || Date.now() > deadline) app.exit(0);
+    else setTimeout(() => waitForExit(app.requestSingleInstanceLock()), 250);
+  };
+  waitForExit(gotLock);
+} else if (!gotLock) {
   app.quit();
 } else {
-  app.on('second-instance', showWindow);
+  app.on('second-instance', (_e, argv) => {
+    if (argv.includes('--quit')) quitApp();
+    else if (!argv.includes('--hidden')) showWindow();
+  });
 
   app.whenReady().then(() => {
+    applyTheme();
+    nativeTheme.on('updated', () => {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      const colors = windowColors();
+      mainWindow.setBackgroundColor(colors.background);
+      mainWindow.setTitleBarOverlay({ color: colors.background, symbolColor: colors.symbols });
+    });
     registerIpc();
     if (!SMOKE_TEST) {
-      tray = new Tray(getBrandIcon());
+      tray = new Tray(getStatusIcon('idle'));
       tray.on('click', showWindow);
       tray.on('balloon-click', showWindow);
       updateTrayAndIcon();

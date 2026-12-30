@@ -14,7 +14,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/ana-sayfa.png" width="760" alt="NetPulse Bridge ana sayfası: bağlı durumda, Discord ve Roblox açılıyor" />
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/ana-sayfa-acik.png" />
+    <img src="docs/images/ana-sayfa.png" width="760" alt="NetPulse Bridge ana sayfası: bağlı durumda, Discord ve Roblox açılıyor" />
+  </picture>
 </p>
 
 **İçindekiler:** [İndirme ve kurulum](#indirme-ve-kurulum) · [Kullanım](#kullanım) · [Telefonda kullanım](#telefonda-kullanım) · [Sorun yaşarsan](#sorun-yaşarsan) · [Nasıl çalışır?](#nasıl-çalışır) · [Kaldırma](#kaldırma) · [Sık sorulanlar](#sık-sorulanlar) · [Kaynak koddan derleme](#kaynak-koddan-derleme)
@@ -25,7 +28,7 @@
 
 ## İndirme ve kurulum
 
-1. **[Setup dosyasını indir](https://github.com/fatihcvs/NetPulseBridge/releases/latest)**: sayfadaki `NetPulse-Bridge-Setup-1.1.0.exe` dosyasına tıkla.
+1. **[Setup dosyasını indir](https://github.com/fatihcvs/NetPulseBridge/releases/latest)**: sayfadaki `NetPulse-Bridge-Setup-1.2.0.exe` dosyasına tıkla.
 2. İndirdiğin dosyayı çalıştır ve kurulumu tamamla.
 3. NetPulse Bridge'i aç, **Ayarla ve bağlan** düğmesine bas.
 4. **Bağlı** yazısını görünce Discord'u aç. Bu kadar.
@@ -47,7 +50,7 @@
 - **Dosyayı doğrulama:** Sürüm sayfasında SHA-256 değeri yazar. İndirdiğin dosyanınkini PowerShell'de şöyle görebilirsin:
 
   ```powershell
-  Get-FileHash .\NetPulse-Bridge-Setup-1.1.0.exe
+  Get-FileHash .\NetPulse-Bridge-Setup-1.2.0.exe
   ```
 
 </details>
@@ -58,10 +61,10 @@
 
 ### Ana Sayfa
 
-Büyük düğme bağlanır ve bağlantıyı keser. Yanındaki listede hangi sitelerin açıldığını görürsün. Pencereyi kapatsan da NetPulse saatin yanındaki simgede çalışmaya devam eder.
+Yuvarlak düğme bağlanır ve bağlantıyı keser. Altındaki listede hangi sitelerin açıldığını görürsün.
 
 <details>
-<summary><b>Ayrıntılar: durumlar ve otomatik başlatma</b></summary>
+<summary><b>Ayrıntılar: durumlar</b></summary>
 
 | Yazı | Anlamı |
 | --- | --- |
@@ -70,10 +73,23 @@ Büyük düğme bağlanır ve bağlantıyı keser. Yanındaki listede hangi site
 | **İnternet yok** | Sorun NetPulse'ta değil, internet bağlantında |
 | **Bağlanamadı** | Açıklama ekranın üstünde yazar |
 
-- **Windows ile başlat:** Bilgisayar açılınca arka planda başlar.
-- **Açılınca kendiliğinden bağlan:** Düğmeye basmana gerek kalmaz.
-- **Bağlanınca Discord'u aç:** Discord zaten açıksa dokunmaz.
-- **Tamamen kapatmak için:** Saatin yanındaki simgeye sağ tıklayıp çıkışı seç.
+Düğmenin altındaki çizgiden her canlı ölçümde bir nabız geçer. Discord cevap vermezse nabız durur.
+
+</details>
+
+### Arka planda çalışma
+
+Pencereyi kapatınca NetPulse saatin yanındaki simgede çalışmaya devam eder. İstersen bilgisayar açılınca da pencere açmadan başlayıp bağlanır. Pencereyi ilk kapatışında ikisini de sana sorar.
+
+<details>
+<summary><b>Ayrıntılar: açma, kapatma ve simge renkleri</b></summary>
+
+- **Windows ile başlat:** Bilgisayar açılınca pencere göstermeden başlar. Açtığında **Açılınca bağlan** da açılır, istersen onu ayrıca kapatabilirsin.
+- **Kapatınca arka planda çalış:** Kapatırsan pencereyi kapatmak bağlantıyı da keser.
+- **İnternet geç gelirse:** Bilgisayar açıldığında Wi-Fi henüz bağlanmadıysa NetPulse bekler, internet gelince kendiliğinden bağlanır.
+- **Simge görünmüyorsa:** Windows onu saatin yanındaki ok işaretinin (^) altına koymuş olabilir. Oradan görev çubuğuna sürükleyebilirsin.
+- **Simge renkleri:** Yeşil bağlı, turuncu bağlanıyor veya ulaşılamıyor, kırmızı hata, gri kapalı.
+- **Tamamen kapatmak için:** Simgeye sağ tıkla, **Tamamen Kapat**'ı seç.
 
 </details>
 
@@ -94,7 +110,7 @@ Açılmayan bir sitenin adresini yaz ve **Kontrol et**'e bas. NetPulse sitenin e
 
 ### Ayarlar
 
-Başlangıç, bildirim ve arka plan seçenekleri burada. **Gelişmiş** bölümüne her şey çalışıyorsa dokunmana gerek yok.
+Arka plan, bildirim, Discord ve açık/koyu tema seçenekleri burada. **Gelişmiş** bölümüne her şey çalışıyorsa dokunmana gerek yok.
 
 <details>
 <summary><b>Ayrıntılar: Gelişmiş bölümü ve TUN modu</b></summary>
@@ -175,7 +191,7 @@ Bir siteye bağlanırken tarayıcın ilk mesajda sitenin adını açıkça yazar
 
 ## Kaldırma
 
-**Windows Ayarlar → Uygulamalar → NetPulse Bridge → Kaldır.** Önce saatin yanındaki simgeden uygulamayı kapat.
+**Windows Ayarlar → Uygulamalar → NetPulse Bridge → Kaldır.** Uygulama açıksa kendiliğinden kapanır.
 
 <details>
 <summary><b>Ayrıntılar: geride ne kalır?</b></summary>
