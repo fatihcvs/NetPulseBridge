@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 
 const PROJECT_ROOT = path.resolve(__dirname, '..');
 const ELECTRON_DIST = path.join(PROJECT_ROOT, 'node_modules', 'electron', 'dist');
@@ -24,6 +25,10 @@ function copyDirRecursive(src, dst) {
 }
 
 async function main() {
+  if (!fs.existsSync(ELECTRON_DIST)) {
+    // Electron çalışma dosyaları npm ci ile gelmez, ilk kullanımda indirilir
+    execFileSync(process.execPath, [path.join(PROJECT_ROOT, 'node_modules', 'electron', 'install.js')], { stdio: 'inherit' });
+  }
   if (!fs.existsSync(ELECTRON_DIST)) {
     throw new Error(`Electron dist bulunamadı: ${ELECTRON_DIST}`);
   }
