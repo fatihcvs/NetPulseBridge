@@ -41,7 +41,7 @@ data class BridgeStatus(
 /**
  * Uzak VPN sunucusu OLMADAN yalnızca Discord, isteğe bağlı Roblox ve tarayıcıları
  * yerel TLS parçalama + şifreli DoH motoruna yönlendiren VpnService.
- * Diğer tüm mobil oyunlar ve uygulamalar 0 ms doğrudan bağlantı kullanır.
+ * Diğer tüm mobil oyunlar ve uygulamalar doğrudan bağlantı kullanır.
  */
 class NetPulseVpnService : VpnService() {
 
@@ -159,7 +159,7 @@ class NetPulseVpnService : VpnService() {
                 .addDnsServer("1.1.1.1")
                 .addDnsServer("8.8.8.8")
 
-            // Yalnızca izin verilen uygulamalar bu yerel tünelden geçer (oyunlar 0 ms etkilenmez!)
+            // Yalnızca izin verilen uygulamalar bu yerel tünelden geçer (oyunlar tünele girmez)
             val targetPackages = linkedSetOf(Domains.DISCORD_PACKAGE)
             if (includeRoblox) targetPackages.add(Domains.ROBLOX_PACKAGE)
             if (includeBrowsers) targetPackages.addAll(discoverBrowserPackages())

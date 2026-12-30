@@ -71,6 +71,9 @@ async function main() {
   copyDirRecursive(path.join(PROJECT_ROOT, 'src'), path.join(resApp, 'src'));
   copyDirRecursive(path.join(PROJECT_ROOT, 'assets'), path.join(resApp, 'assets'));
 
+  copyDirRecursive(path.join(PROJECT_ROOT, 'licenses'), path.join(APP_OUT, 'licenses'));
+  fs.copyFileSync(path.join(PROJECT_ROOT, 'LICENSE'), path.join(APP_OUT, 'licenses', 'NetPulse-Bridge-LICENSE.txt'));
+
   if (fs.existsSync(SINGBOX_SRC)) {
     const binDst = path.join(APP_OUT, 'bin');
     fs.mkdirSync(binDst, { recursive: true });

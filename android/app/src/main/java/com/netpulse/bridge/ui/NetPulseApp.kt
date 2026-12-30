@@ -95,7 +95,7 @@ fun NetPulseApp(onToggle: (Boolean, FragmentStrategy, Boolean, Boolean) -> Unit)
                 color = Color.White
             )
             Text(
-                text = "Uzak VPN Yok • 0 ms Oyun Pingi",
+                text = "Uzak VPN sunucusu yok",
                 fontSize = 13.sp,
                 color = Muted
             )

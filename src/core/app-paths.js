@@ -17,8 +17,8 @@ function isPackagedApp() {
 
 /**
  * Ana kurulum dizini:
- * - Paketlenmiş modda: D:\NetPulseBridge\App
- * - Geliştirme modunda: D:\NetPulseBridge
+ * - Paketlenmiş modda: exe dosyasının klasörü
+ * - Geliştirme modunda: proje klasörü
  */
 function getBaseDir() {
   if (isPackagedApp()) {

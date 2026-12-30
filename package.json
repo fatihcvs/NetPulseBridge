@@ -1,7 +1,7 @@
 {
   "name": "netpulse-bridge",
   "version": "1.1.0",
-  "description": "Sıfır ping ve hız kayıpsız Discord & Roblox bağlantı köprüsü (Windows + Android)",
+  "description": "Türkiye'de Discord, Roblox ve eklenen engelli siteleri açan bağlantı köprüsü",
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",

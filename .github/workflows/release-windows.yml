@@ -1,0 +1,79 @@
+name: Windows Setup
+
+# v* etiketi gönderilince setup dosyasını derler ve sürüm taslağına ekler.
+on:
+  push:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
+
+env:
+  SING_BOX_VERSION: 1.14.12
+  SING_BOX_ZIP_SHA256: 9ac21f14aa2b5e7c9f93109959403fcdbce16932af774e134c34f0ee0da89a47
+
+jobs:
+  setup:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Check that the tag matches package.json
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME, package.json $version" }
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      - run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Download sing-box
+        run: |
+          $name = "sing-box-$env:SING_BOX_VERSION-windows-amd64"
+          Invoke-WebRequest "https://github.com/SagerNet/sing-box/releases/download/v$env:SING_BOX_VERSION/$name.zip" -OutFile sb.zip
+          if ((Get-FileHash sb.zip).Hash -ne $env:SING_BOX_ZIP_SHA256) { throw 'sing-box checksum mismatch' }
+          Expand-Archive sb.zip "$env:RUNNER_TEMP\sb"
+          New-Item -ItemType Directory -Force bin | Out-Null
+          Copy-Item "$env:RUNNER_TEMP\sb\$name\sing-box.exe" bin\
+
+      - name: Package the app
+        run: npm run build:app
+
+      - name: Start the packaged app once
+        run: |
+          $p = Start-Process 'App\NetPulse Bridge.exe' -ArgumentList '--smoke-test' -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'Smoke test timed out' }
+          if ($p.ExitCode -ne 0) { throw "Smoke test exit code $($p.ExitCode)" }
+
+      - name: Install Inno Setup
+        run: |
+          if (-not (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) {
+            choco install innosetup --version=6.4.3 -y --no-progress
+          }
+
+      - name: Build the installer
+        run: npm run build:setup
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $file = "release\NetPulse-Bridge-Setup-$env:VERSION.exe"
+          "SHA-256: $((Get-FileHash $file).Hash.ToLower())"
+          gh release view $env:GITHUB_REF_NAME *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $env:GITHUB_REF_NAME --draft --title "NetPulse Bridge $env:VERSION" --notes ''
+          }
+          gh release upload $env:GITHUB_REF_NAME $file --clobber
+          exit $LASTEXITCODE
