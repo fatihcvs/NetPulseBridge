@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/fatihcvs/NetPulseBridge/releases/latest"><img src="https://img.shields.io/badge/Setup'%C4%B1%20indir-Windows%2010%20%2F%2011-10b981?style=for-the-badge" alt="Setup'ı indir" /></a>
+  <a href="https://github.com/fatihcvs/NetPulseBridge/releases/latest"><img src="https://img.shields.io/badge/SETUP'I%20%C4%B0ND%C4%B0R-Windows%2010%20%2F%2011-10b981?style=for-the-badge" alt="Setup'ı indir" /></a>
 </p>
 
 <p align="center">
