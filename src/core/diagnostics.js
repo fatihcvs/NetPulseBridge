@@ -81,6 +81,18 @@ function measureTcpPing(host, port = 443, timeoutMs = 3000) {
 }
 
 /**
+ * El sıkışmanın gerçekten istenen siteyle yapıldığını doğrular. İSS'nin engel sayfası da
+ * TLS cevabı verebilir; sertifikası siteye ait olmadığı için burada ayırt edilir.
+ */
+function describeHandshake(socket, host) {
+  const cert = socket.getPeerCertificate();
+  if (!cert || !cert.subject || tls.checkServerIdentity(host, cert)) {
+    return { ok: false, error: 'Site yerine başka bir sunucu cevap verdi (engel sayfası)' };
+  }
+  return { ok: true };
+}
+
+/**
  * Hedef sunucuya doğrudan TLS el sıkışması dener.
  */
 function testTlsDirect(host, timeoutMs = 6000) {
@@ -103,7 +115,10 @@ function testTlsDirect(host, timeoutMs = 6000) {
       resolve({ ok, rttMs, error });
     };
 
-    socket.once('secureConnect', () => finish(true));
+    socket.once('secureConnect', () => {
+      const res = describeHandshake(socket, host);
+      finish(res.ok, res.error);
+    });
     socket.once('timeout', () => finish(false, 'TLS zaman aşımı'));
     socket.once('error', (err) => finish(false, err.message));
   });
@@ -132,6 +147,7 @@ function testTlsViaProxy(host, proxyPort = 10808, timeoutMs = 7000) {
     tcpSocket.setTimeout(timeoutMs);
     tcpSocket.once('timeout', () => finish(false, 'Proxy zaman aşımı'));
     tcpSocket.once('error', (err) => finish(false, err.message));
+    tcpSocket.once('close', () => finish(false, 'Bağlantı kapandı'));
 
     tcpSocket.once('connect', () => {
       tcpSocket.write(`CONNECT ${host}:443 HTTP/1.1\r\nHost: ${host}:443\r\n\r\n`);
@@ -151,12 +167,24 @@ function testTlsViaProxy(host, proxyPort = 10808, timeoutMs = 7000) {
           servername: host,
           rejectUnauthorized: false
         });
-        tlsSocket.once('secureConnect', () => finish(true));
+        tlsSocket.once('secureConnect', () => {
+          const res = describeHandshake(tlsSocket, host);
+          finish(res.ok, res.error);
+        });
         tlsSocket.once('error', (err) => finish(false, err.message));
       };
       tcpSocket.on('data', onData);
     });
   });
+}
+
+/** Bilgisayarın internete çıkıp çıkmadığını engellenmeyen iki adresle kontrol eder. */
+async function hasInternet(timeoutMs = 2500) {
+  const results = await Promise.all([
+    measureTcpPing('1.1.1.1', 443, timeoutMs),
+    measureTcpPing('8.8.8.8', 443, timeoutMs)
+  ]);
+  return results.some((r) => r.ok);
 }
 
 /**
@@ -259,6 +287,7 @@ module.exports = {
   measureTcpPing,
   testTlsDirect,
   testTlsViaProxy,
+  hasInternet,
   detectConflictingServices,
   runFullDiagnostics
 };

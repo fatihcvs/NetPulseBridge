@@ -34,14 +34,22 @@ test('ConfigStore persists updates and sanitizes invalid values', () => {
 test('EngineManager connect/disconnect lifecycle, concurrency guard, and live watchdog toggle', async () => {
   const { dir, file } = makeTempConfigPath();
   const store = new ConfigStore(file);
-  store.update({ mode: 'proxy', proxyPort: 0, watchdogEnabled: false });
+  store.update({ mode: 'proxy', proxyPort: 23700, watchdogEnabled: false });
   // Testler gerçek Windows proxy ayarına dokunmamalı
   const calls = [];
   const systemProxy = {
     apply: (port) => calls.push(['apply', port]),
     restore: () => { calls.push(['restore']); return true; }
   };
-  const manager = new EngineManager(store, { systemProxy });
+  const reachable = async () => ({ ok: true, rttMs: 1 });
+  const probes = {
+    viaProxy: reachable,
+    direct: reachable,
+    internet: async () => true,
+    isDiscordRunning: async () => false,
+    launchDiscord: async () => { throw new Error('Test gerçek Discord\'u açmamalı'); }
+  };
+  const manager = new EngineManager(store, { systemProxy, probes });
 
   try {
     const first = await manager.connect('proxy');

@@ -91,7 +91,7 @@ async function main() {
     'product-version': pkg.version || '1.0.0',
     'version-string': {
       ProductName: 'NetPulse Bridge',
-      FileDescription: 'NetPulse Bridge — Sıfır Ping Discord & Roblox Köprüsü',
+      FileDescription: 'NetPulse Bridge',
       CompanyName: 'NetPulse',
       OriginalFilename: 'NetPulse Bridge.exe',
       InternalName: 'NetPulseBridge',

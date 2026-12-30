@@ -51,9 +51,13 @@ function runHidden(cmd, args, timeoutMs = 30000) {
 /**
  * Mevcut sürecin Windows Yönetici (Administrator) yetkisine sahip olup olmadığını kontrol eder.
  */
-async function isAdmin() {
-  const res = await runHidden('net', ['session'], 5000);
-  return res.code === 0;
+let adminPromise = null;
+function isAdmin() {
+  // Yetki süreç boyunca değişmez, bir kez sorulması yeterli
+  if (!adminPromise) {
+    adminPromise = runHidden('net', ['session'], 5000).then((res) => res.code === 0);
+  }
+  return adminPromise;
 }
 
 function httpsGetJson(url) {
@@ -159,9 +163,17 @@ class SingBoxEngine {
   constructor() {
     this.child = null;
     this.running = false;
+    this.binaryInfo = null; // sürüm sorgusu her seferinde sing-box.exe çalıştırdığı için saklanır
   }
 
   async getBinaryInfo() {
+    if (this.binaryInfo && fs.existsSync(this.binaryInfo.exePath)) return this.binaryInfo;
+    const info = await this._readBinaryInfo();
+    if (info.installed) this.binaryInfo = info;
+    return info;
+  }
+
+  async _readBinaryInfo() {
     const exePath = getSingBoxExePath();
     if (!fs.existsSync(exePath)) {
       return { installed: false, exePath, version: null };
@@ -227,6 +239,7 @@ class SingBoxEngine {
     try { fs.rmSync(tmpZip, { force: true }); } catch { /* ignore */ }
     try { fs.rmSync(tmpExtract, { recursive: true, force: true }); } catch { /* ignore */ }
 
+    this.binaryInfo = null;
     const info = await this.getBinaryInfo();
     if (!info.installed) {
       throw new Error('sing-box.exe indirildi ancak sürüm doğrulaması başarısız oldu.');
@@ -253,7 +266,7 @@ class SingBoxEngine {
 
     const info = await this.getBinaryInfo();
     if (!info.installed) {
-      const err = new Error('TUN motoru (sing-box.exe) henüz indirilmemiş. Motor & Strateji sekmesinden indirebilirsiniz.');
+      const err = new Error('TUN motoru (sing-box.exe) henüz indirilmemiş. Ayarlar → Gelişmiş bölümünden indirebilirsiniz.');
       err.code = 'SINGBOX_MISSING';
       throw err;
     }

@@ -116,8 +116,8 @@ async function launchDiscord({ useProxy = false, proxyPort = 10808 } = {}) {
       restarted,
       message: useProxy
         ? (restarted
-            ? `Discord (${found.channel} v${found.version}) yerel sıfır-ping proxy ile yeniden başlatıldı.`
-            : `Discord (${found.channel} v${found.version}) yerel sıfır-ping proxy ile başlatıldı.`)
+            ? `Discord (${found.channel} v${found.version}) NetPulse ile yeniden başlatıldı.`
+            : `Discord (${found.channel} v${found.version}) NetPulse ile başlatıldı.`)
         : `Discord (${found.channel} v${found.version}) normal modda (TUN üzerinden) başlatıldı.`
     };
   } catch (err) {

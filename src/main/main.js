@@ -1,6 +1,7 @@
 'use strict';
 
 const path = require('path');
+const os = require('os');
 const fs = require('fs');
 const zlib = require('zlib');
 const { spawn } = require('child_process');
@@ -12,7 +13,8 @@ const {
   ipcMain,
   nativeImage,
   shell,
-  clipboard
+  clipboard,
+  powerMonitor
 } = require('electron');
 
 const {
@@ -39,6 +41,11 @@ app.setPath('cache', ELECTRON_CACHE);
 const { EngineManager } = require('../core/engine-manager');
 
 const SMOKE_TEST = process.argv.includes('--smoke-test');
+// Windows açılışında: pencere göstermeden tepside başla
+const START_HIDDEN = process.argv.includes('--hidden');
+// Yönetici olarak yeniden başlatıldıktan sonra kaldığı yerden bağlan
+const CONNECT_ON_START = process.argv.includes('--connect');
+const STARTUP_ARGS = ['--hidden'];
 
 let mainWindow = null;
 let tray = null;
@@ -164,72 +171,168 @@ function getBrandIcon() {
   return createStatusIcon('idle');
 }
 
-function updateTrayAndIcon(state = 'idle') {
-  const icon = state === 'idle' ? getBrandIcon() : createStatusIcon(state);
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.setIcon(getBrandIcon());
-  }
+function showWindow() {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+async function quitApp() {
+  isQuitting = true;
+  engine.stopAllMonitors();
+  await engine.disconnect();
+  app.quit();
+}
+
+/** Bağlantı durumunu tepsi simgesi ve menüsünde kullanılan renge/metne çevirir. */
+function describeState({ state, health }) {
+  if (state === 'connected' && health === 'degraded') return ['connecting', "Bağlı, Discord'a ulaşılamıyor"];
+  if (state === 'connected' && health === 'offline') return ['connecting', 'İnternet bekleniyor'];
+  return {
+    connected: ['connected', 'Bağlı'],
+    connecting: ['connecting', 'Bağlanıyor...'],
+    tuning: ['tuning', 'En iyi ayar aranıyor...'],
+    error: ['error', 'Bağlantı hatası']
+  }[state] || ['idle', 'Kapalı'];
+}
+
+let trayKey = '';
+function updateTrayAndIcon(snapshot = { state: 'idle' }) {
   if (!tray) return;
+  const [iconState, label] = describeState(snapshot);
+  const startup = getStartupState();
+  // Durum her saniye değişebilir; menü yalnızca içeriği değişince kurulur (açıkken kapanmasın)
+  const key = JSON.stringify([snapshot.state, label, startup]);
+  if (key === trayKey) return;
+  trayKey = key;
 
-  tray.setImage(icon);
-  const labelMap = {
-    connected: 'NetPulse Bridge — Bağlı (0 ms Oyun Pingi)',
-    connecting: 'NetPulse Bridge — Bağlanıyor...',
-    tuning: 'NetPulse Bridge — Oto-Ayar Yapılıyor...',
-    error: 'NetPulse Bridge — Bağlantı Hatası',
-    idle: 'NetPulse Bridge — Hazır'
-  };
-  tray.setToolTip(labelMap[state] || labelMap.idle);
+  tray.setImage(iconState === 'idle' ? getBrandIcon() : createStatusIcon(iconState));
+  tray.setToolTip(`NetPulse Bridge — ${label}`);
 
-  const isConnected = state === 'connected';
-  const menu = Menu.buildFromTemplate([
-    { label: labelMap[state] || 'NetPulse Bridge', enabled: false },
+  const isActive = ['connected', 'connecting', 'tuning'].includes(snapshot.state);
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: `NetPulse Bridge — ${label}`, enabled: false },
     { type: 'separator' },
     {
-      label: isConnected ? 'Bağlantıyı Kes' : 'Bağlan',
-      click: () => {
-        if (isConnected) engine.disconnect();
-        else engine.connect();
-      }
+      label: isActive ? 'Bağlantıyı Kes' : 'Bağlan',
+      click: () => (isActive ? engine.disconnect() : engine.connect())
     },
-    {
-      label: "Discord'u Başlat",
-      click: () => engine.launchDiscordApp()
-    },
+    { label: "Discord'u Aç", click: () => openDiscordFromTray() },
     { type: 'separator' },
     {
-      label: 'Pencereyi Göster',
-      click: () => {
-        if (mainWindow) {
-          mainWindow.show();
-          mainWindow.focus();
-        }
+      label: 'Windows ile başlat',
+      type: 'checkbox',
+      checked: startup.enabled,
+      enabled: startup.supported,
+      click: (item) => {
+        setStartup(item.checked);
+        engine._emitStatus();
       }
     },
-    {
-      label: 'Çıkış',
-      click: async () => {
-        isQuitting = true;
-        engine.stopAllMonitors();
-        await engine.disconnect();
-        app.quit();
-      }
-    }
-  ]);
-  tray.setContextMenu(menu);
+    { label: 'Pencereyi Göster', click: showWindow },
+    { label: 'Çıkış', click: quitApp }
+  ]));
+}
+
+/** Discord açıksa kapatıp açmak yerine olduğu gibi bırakır; tepside onay sorulamaz. */
+async function openDiscordFromTray() {
+  if (await engine.isDiscordRunning()) {
+    if (engine.state !== 'connected') await engine.connect(undefined, { launchDiscord: false });
+    return;
+  }
+  const res = await engine.launchDiscordApp();
+  if (!res.ok) notify('Discord açılamadı', res.message || 'Ayrıntı için uygulamayı aç.', true);
+}
+
+// --- Windows ile birlikte başlatma (yönetici izni gerekmez) ---
+function getStartupState() {
+  if (!isPackagedApp()) return { supported: false, enabled: false };
+  const info = app.getLoginItemSettings({ path: process.execPath, args: STARTUP_ARGS });
+  return { supported: true, enabled: Boolean(info.executableWillLaunchAtLogin) };
+}
+
+function setStartup(enabled) {
+  if (!isPackagedApp()) return getStartupState();
+  app.setLoginItemSettings({ openAtLogin: Boolean(enabled), enabled: true, path: process.execPath, args: STARTUP_ARGS });
+  return getStartupState();
+}
+
+/** Arayüze giden durum: motorun durumu + pencereye/kuruluma ait bilgiler */
+function decorate(snapshot) {
+  return { ...snapshot, startup: getStartupState(), version: app.getVersion() };
+}
+
+// --- Bildirimler: yalnızca pencere görünmezken; görünürken durum zaten ekranda ---
+function notify(title, content, force = false) {
+  if (!tray || (!force && mainWindow && mainWindow.isVisible() && !mainWindow.isMinimized())) return;
+  if (!force && !engine.configStore.getAll().notificationsEnabled) return;
+  tray.displayBalloon({ icon: getBrandIcon(), title, content });
+}
+
+function notifyHealth({ health, previous }) {
+  if (health === 'ok' && (previous === 'degraded' || previous === 'offline')) {
+    notify('Bağlantı düzeldi', 'Discord yeniden açılıyor.');
+  } else if (health === 'ok') {
+    notify('NetPulse bağlandı', 'Discord kullanıma hazır.');
+  } else if (health === 'degraded') {
+    notify("Discord'a ulaşılamıyor", 'NetPulse denemeye devam ediyor. Uzun sürerse uygulamada "Sorunu Bul ve Düzelt"i çalıştır.');
+  } else if (health === 'offline') {
+    notify('İnternet bağlantısı yok', 'İnternet gelince NetPulse kendiliğinden toparlanacak.');
+  }
+}
+
+/** Destek için kopyalanabilir özet. Kullanıcı adı ve yerel ağ adresleri çıkarılır. */
+async function buildReport() {
+  const snap = await engine.getSnapshot();
+  const cfg = snap.config;
+  const lines = [
+    `NetPulse Bridge ${app.getVersion()} • Windows ${os.release()}`,
+    `Durum: ${snap.state} / ${snap.health}${snap.lastError ? ` (${snap.lastError})` : ''}`,
+    `Mod: ${snap.activeMode || cfg.mode} • Yöntem: ${cfg.strategy} • DNS: ${cfg.dohServer} • Port: ${cfg.proxyPort} • Yönetici: ${snap.admin ? 'evet' : 'hayır'}`,
+    `Siteler: ${snap.services.map((s) => `${s.name}=${s.ok === null ? '?' : s.ok ? `${s.rttMs} ms` : s.error || 'kapalı'}`).join(', ')}`,
+    '',
+    ...snap.logs.map((l) => `[${l.time}] ${l.level} ${l.message}`)
+  ];
+  return lines
+    .join('\n')
+    .split(os.homedir()).join('%USERPROFILE%')
+    .replace(/\b(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b/g, '[yerel-ip]');
+}
+
+/** Yönetici onayı verilirse yeni örneği başlatıp bunu kapatır; onay verilmezse hiçbir şey değişmez. */
+async function restartAsAdmin({ mode } = {}) {
+  const quote = (s) => `'${s.replace(/'/g, "''")}'`;
+  const args = isPackagedApp() ? ['--connect'] : [`"${PROJECT_ROOT}"`, '--connect'];
+  const script =
+    `try { Start-Process -FilePath ${quote(process.execPath)} -ArgumentList ${args.map(quote).join(',')} -Verb RunAs -ErrorAction Stop; exit 0 } catch { exit 1 }`;
+
+  app.releaseSingleInstanceLock();
+  const approved = await new Promise((resolve) => {
+    const child = spawn('powershell.exe', ['-NoProfile', '-Command', script], { stdio: 'ignore', windowsHide: true });
+    child.on('error', () => resolve(false));
+    child.on('exit', (code) => resolve(code === 0));
+  });
+  if (!approved) {
+    app.requestSingleInstanceLock();
+    return { ok: false, error: 'Yönetici izni verilmedi, hiçbir şey değişmedi.' };
+  }
+  if (mode) engine.configStore.update({ mode });
+  quitApp();
+  return { ok: true };
 }
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1120,
-    height: 760,
-    minWidth: 960,
-    minHeight: 650,
+    width: 1040,
+    height: 740,
+    minWidth: 860,
+    minHeight: 600,
     backgroundColor: '#0b0f19',
-    title: 'NetPulse Bridge — Sıfır Ping Discord & Roblox Köprüsü',
+    title: 'NetPulse Bridge',
     icon: getBrandIcon(),
     autoHideMenuBar: true,
-    show: !SMOKE_TEST,
+    show: !SMOKE_TEST && !START_HIDDEN,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -247,6 +350,10 @@ function createWindow() {
     if (!isQuitting && !SMOKE_TEST && cfg.minimizeToTray) {
       event.preventDefault();
       mainWindow.hide();
+      if (!cfg.trayHintShown) {
+        engine.configStore.update({ trayHintShown: true });
+        notify('NetPulse arka planda çalışıyor', 'Saatin yanındaki simgeden açabilir veya kapatabilirsin.', true);
+      }
       return;
     }
     if (!isQuitting && !SMOKE_TEST) {
@@ -261,6 +368,16 @@ function createWindow() {
 
   // Windows kapanırken/oturum kapanırken before-quit çalışmaz; proxy ayarı açık kalmasın
   mainWindow.on('session-end', () => engine.restoreSystemProxy());
+
+  // Arka planda canlı ölçüm yapma; pencere açılınca siteleri tazele
+  mainWindow.on('show', () => {
+    if (SMOKE_TEST) return;
+    engine.setForeground(true);
+    engine.checkServices();
+  });
+  mainWindow.on('restore', () => engine.setForeground(true));
+  mainWindow.on('hide', () => engine.setForeground(false));
+  mainWindow.on('minimize', () => engine.setForeground(false));
 
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -284,11 +401,25 @@ function createWindow() {
 }
 
 function registerIpc() {
-  ipcMain.handle('np:getState', () => engine.getSnapshot());
+  ipcMain.handle('np:getState', async () => decorate(await engine.getSnapshot()));
   ipcMain.handle('np:connect', (_e, mode) => engine.connect(mode));
   ipcMain.handle('np:disconnect', () => engine.disconnect());
   ipcMain.handle('np:autoTune', () => engine.autoTune());
-  ipcMain.handle('np:updateConfig', (_e, patch) => engine.updateConfig(patch));
+  ipcMain.handle('np:updateConfig', async (_e, patch) => decorate(await engine.updateConfig(patch)));
+  ipcMain.handle('np:resetConfig', async () => decorate(await engine.resetConfig()));
+  ipcMain.handle('np:setStartup', (_e, enabled) => {
+    const startup = setStartup(enabled);
+    engine._emitStatus();
+    return startup;
+  });
+  ipcMain.handle('np:checkSite', (_e, input) => engine.checkSite(input));
+  ipcMain.handle('np:checkServices', () => engine.checkServices());
+  ipcMain.handle('np:repair', () => engine.repair());
+  ipcMain.handle('np:isDiscordRunning', () => engine.isDiscordRunning());
+  ipcMain.handle('np:copyReport', async () => {
+    clipboard.writeText(await buildReport());
+    return true;
+  });
   ipcMain.handle('np:downloadSingBox', () =>
     engine.downloadSingBox((progress) => {
       if (mainWindow && !mainWindow.isDestroyed()) {
@@ -318,35 +449,21 @@ function registerIpc() {
     }
     return { ok: false, path: androidDir };
   });
-  ipcMain.handle('np:restartAsAdmin', async () => {
-    try {
-      const safeExe = process.execPath.replace(/'/g, "''");
-      const psScript = isPackagedApp()
-        ? `Start-Process -FilePath '${safeExe}' -Verb RunAs`
-        : `Start-Process -FilePath '${safeExe}' -ArgumentList '"${PROJECT_ROOT.replace(/'/g, "''")}"' -Verb RunAs`;
-      const child = spawn('powershell.exe', ['-NoProfile', '-Command', psScript], {
-        detached: true,
-        stdio: 'ignore',
-        windowsHide: true
-      });
-      child.unref();
-      setTimeout(async () => {
-        isQuitting = true;
-        engine.stopAllMonitors();
-        await engine.disconnect();
-        app.quit();
-      }, 400);
-      return { ok: true };
-    } catch (err) {
-      return { ok: false, error: err.message };
-    }
-  });
+  ipcMain.handle('np:restartAsAdmin', (_e, options) => restartAsAdmin(options));
 
   // Motor olaylarını arayüze ve tepsi ikonuna aktar
   engine.on('status', (snapshot) => {
-    updateTrayAndIcon(snapshot.state);
+    updateTrayAndIcon(snapshot);
     if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('np:status', snapshot);
+      mainWindow.webContents.send('np:status', decorate(snapshot));
+    }
+  });
+
+  engine.on('health', notifyHealth);
+
+  engine.on('repair', (step) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('np:repairStep', step);
     }
   });
 
@@ -374,25 +491,15 @@ const gotLock = SMOKE_TEST ? true : app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.show();
-      mainWindow.focus();
-    }
-  });
+  app.on('second-instance', showWindow);
 
   app.whenReady().then(() => {
     registerIpc();
     if (!SMOKE_TEST) {
       tray = new Tray(getBrandIcon());
-      tray.on('double-click', () => {
-        if (mainWindow) {
-          mainWindow.show();
-          mainWindow.focus();
-        }
-      });
-      updateTrayAndIcon('idle');
+      tray.on('click', showWindow);
+      tray.on('balloon-click', showWindow);
+      updateTrayAndIcon();
     }
     createWindow();
     engine.log('info', `NetPulse Bridge başlatıldı (${PROJECT_ROOT} — taşınabilir mod).`);
@@ -400,6 +507,20 @@ if (!gotLock) {
       // Önceki oturum çöktüyse açık kalan Windows proxy ayarını geri al
       engine.restoreSystemProxy();
       engine.startTelemetry();
+      if (START_HIDDEN) engine.setForeground(false);
+
+      // Uyku sonrası bağlantılar kopmuş olur; ağ gelir gelmez doğrula
+      powerMonitor.on('resume', () => setTimeout(() => engine.recheckNow(), 5000));
+
+      const cfg = engine.configStore.getAll();
+      if (CONNECT_ON_START) {
+        // Yönetici olarak yeniden başlatmada önceki örneğin portu bırakması için kısa bekleme
+        setTimeout(() => engine.connect(), 2500);
+      } else if (cfg.autoConnect && cfg.onboarded) {
+        engine.connect();
+      } else {
+        engine.checkServices();
+      }
     }
   });
 

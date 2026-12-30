@@ -18,7 +18,14 @@ contextBridge.exposeInMainWorld('netpulse', {
   runDiagnostics: () => ipcRenderer.invoke('np:runDiagnostics'),
   runBenchmark: () => ipcRenderer.invoke('np:runBenchmark'),
   launchDiscord: () => ipcRenderer.invoke('np:launchDiscord'),
-  restartAsAdmin: () => ipcRenderer.invoke('np:restartAsAdmin'),
+  isDiscordRunning: () => ipcRenderer.invoke('np:isDiscordRunning'),
+  checkSite: (input) => ipcRenderer.invoke('np:checkSite', input),
+  checkServices: () => ipcRenderer.invoke('np:checkServices'),
+  repair: () => ipcRenderer.invoke('np:repair'),
+  copyReport: () => ipcRenderer.invoke('np:copyReport'),
+  resetConfig: () => ipcRenderer.invoke('np:resetConfig'),
+  setStartup: (enabled) => ipcRenderer.invoke('np:setStartup', enabled),
+  restartAsAdmin: (options) => ipcRenderer.invoke('np:restartAsAdmin', options),
   installAutostart: () => ipcRenderer.invoke('np:installAutostart'),
   removeAutostart: () => ipcRenderer.invoke('np:removeAutostart'),
   ensureLanFirewall: () => ipcRenderer.invoke('np:ensureLanFirewall'),
@@ -30,5 +37,6 @@ contextBridge.exposeInMainWorld('netpulse', {
   onTelemetry: (cb) => subscribe('np:telemetry', cb),
   onLog: (cb) => subscribe('np:log', cb),
   onLogsCleared: (cb) => subscribe('np:logsCleared', cb),
+  onRepairStep: (cb) => subscribe('np:repairStep', cb),
   onDownloadProgress: (cb) => subscribe('np:downloadProgress', cb)
 });

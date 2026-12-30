@@ -17,13 +17,16 @@ function isLoopbackIp(ip) {
   return clean === '127.0.0.1' || clean === '::1' || clean.startsWith('127.');
 }
 
+// Telefonun ulaşamayacağı sanal ağ kartları (WSL, Hyper-V, VirtualBox, VPN vb.)
+const VIRTUAL_ADAPTER_RE = /vethernet|hyper-v|wsl|virtualbox|vmware|tun|tap|vpn|tailscale|zerotier|hamachi|radmin|wireguard|docker/i;
+
 function isIpLiteral(host) {
   return net.isIP(host) !== 0;
 }
 
 /**
  * Yerel HTTP/HTTPS (CONNECT) + SOCKS5 hibrit, alan adı kapsamlı,
- * sıfır ping etkili TLS parçalama ve DoH proxy motoru.
+ * TLS parçalama ve DoH proxy motoru.
  *
  * - Varsayılan olarak yalnızca 127.0.0.1 üzerinde dinler.
  * - lanShareEnabled = true ise 0.0.0.0 üzerinde dinler ancak SADECE yerel Wi-Fi/LAN IP'lerini kabul eder.
@@ -95,13 +98,14 @@ class NativeProxyEngine extends EventEmitter {
     for (const [name, entries] of Object.entries(interfaces)) {
       if (!entries) continue;
       for (const info of entries) {
-        if (info.family === 'IPv4' && !info.internal) {
+        // 169.254.*: ağa bağlı olmayan kartın kendine verdiği adres
+        if (info.family === 'IPv4' && !info.internal && !info.address.startsWith('169.254.')) {
           const isWifi = /wi-?fi|wlan|wireless/i.test(name);
-          list.push({ name, address: info.address, isWifi });
+          list.push({ name, address: info.address, isWifi, isVirtual: VIRTUAL_ADAPTER_RE.test(name) });
         }
       }
     }
-    list.sort((a, b) => Number(b.isWifi) - Number(a.isWifi));
+    list.sort((a, b) => Number(a.isVirtual) - Number(b.isVirtual) || Number(b.isWifi) - Number(a.isWifi));
     return list;
   }
 
@@ -484,10 +488,6 @@ class NativeProxyEngine extends EventEmitter {
     this._trackSocket(remoteSocket);
     remoteSocket.setNoDelay(true);
     remoteSocket.setTimeout(25000);
-
-    clientSocket.once('close', () => {
-      if (!remoteSocket.destroyed) remoteSocket.destroy();
-    });
 
     clientSocket.once('close', () => {
       if (!remoteSocket.destroyed) remoteSocket.destroy();

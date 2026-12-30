@@ -16,8 +16,15 @@ const DEFAULT_CONFIG = Object.freeze({
   watchdogEnabled: true,
   autoTriggerDiscord: false,
   minimizeToTray: true,
-  tunTaskAutostart: false
+  tunTaskAutostart: false,
+  autoConnect: false, // Uygulama açılınca kendiliğinden bağlan
+  launchDiscordOnConnect: false,
+  notificationsEnabled: true,
+  onboarded: false, // İlk kurulum ekranı tamamlandı mı
+  trayHintShown: false
 });
+
+const BOOLEAN_KEYS = Object.keys(DEFAULT_CONFIG).filter((k) => typeof DEFAULT_CONFIG[k] === 'boolean');
 
 function getDefaultConfigPath() {
   return path.join(getDataDir(), 'config.json');
@@ -28,12 +35,7 @@ function sanitizeConfig(raw) {
   if (!['proxy', 'tun'].includes(merged.mode)) merged.mode = DEFAULT_CONFIG.mode;
   if (!['record', 'segment', 'both'].includes(merged.strategy)) merged.strategy = DEFAULT_CONFIG.strategy;
   if (typeof merged.dohServer !== 'string' || !merged.dohServer.trim()) merged.dohServer = 'auto';
-  merged.includeRoblox = Boolean(merged.includeRoblox);
-  merged.lanShareEnabled = Boolean(merged.lanShareEnabled);
-  merged.watchdogEnabled = Boolean(merged.watchdogEnabled);
-  merged.autoTriggerDiscord = Boolean(merged.autoTriggerDiscord);
-  merged.minimizeToTray = Boolean(merged.minimizeToTray);
-  merged.tunTaskAutostart = Boolean(merged.tunTaskAutostart);
+  for (const key of BOOLEAN_KEYS) merged[key] = Boolean(merged[key]);
 
   const port = Number(merged.proxyPort);
   merged.proxyPort = Number.isInteger(port) && port >= 1024 && port <= 65535 ? port : DEFAULT_CONFIG.proxyPort;

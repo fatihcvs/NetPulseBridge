@@ -1,5 +1,5 @@
 #define MyAppName "NetPulse Bridge"
-#define MyAppVersion "1.0.1"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "NetPulse"
 #define MyAppExeName "NetPulse Bridge.exe"
 
@@ -45,6 +45,10 @@ Source: "..\App\*"; DestDir: "{app}"; Excludes: "data\*,data"; Flags: ignorevers
 Name: "{autoprograms}\{#MyAppName}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
 Name: "{autoprograms}\{#MyAppName}\{#MyAppName}'i Kaldır"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
+
+[Registry]
+; Uygulamadaki "Windows ile başlat" ayarının kaydı; kurulum yazmaz, kaldırıcı temizler
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "com.netpulse.bridge"; Flags: uninsdeletevalue dontcreatekey
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent

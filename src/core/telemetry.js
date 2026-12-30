@@ -87,8 +87,40 @@ class TelemetryMonitor extends EventEmitter {
   }
 }
 
+function median(values) {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+}
+
+/** Hedef listesinde olmayan, engelsiz bir site: proxy'nin diğer trafiğe eklediği süreyi ölçmek için */
+const NEUTRAL_HOST = 'www.google.com';
+
 /**
- * Ping ve hız etkisi kanıt testi: 8 doğrudan baz ping + Discord/Roblox TLS ölçümü.
+ * Engelsiz bir siteye aynı anda hem doğrudan hem yerel proxy üzerinden bağlanıp farkı ölçer.
+ * @returns {Promise<{directMs: number, proxyMs: number, deltaMs: number, samples: number}|null>}
+ */
+async function measureProxyOverhead(proxyPort, rounds = 6, probes = { direct: testTlsDirect, viaProxy: testTlsViaProxy }) {
+  const direct = [];
+  const proxied = [];
+  for (let i = 0; i < rounds; i++) {
+    // Sıralı ve dönüşümlü: hattaki anlık dalgalanma iki tarafı da eşit etkilesin
+    const d = await probes.direct(NEUTRAL_HOST, 4000);
+    const p = await probes.viaProxy(NEUTRAL_HOST, proxyPort, 4000);
+    if (d.ok && p.ok) {
+      direct.push(d.rttMs);
+      proxied.push(p.rttMs);
+    }
+  }
+  if (direct.length === 0) return null;
+  const directMs = median(direct);
+  const proxyMs = median(proxied);
+  return { directMs, proxyMs, deltaMs: proxyMs - directMs, samples: direct.length };
+}
+
+/**
+ * Gecikme etkisi testi: genel ping, Discord/Roblox TLS süresi ve proxy'nin diğer sitelere eklediği süre.
  */
 async function runPingImpactBenchmark({ proxyActive = false, proxyPort = 10808, includeRoblox = true } = {}) {
   const baselineSamples = [];
@@ -124,13 +156,14 @@ async function runPingImpactBenchmark({ proxyActive = false, proxyPort = 10808, 
     discordTls: discStats,
     discordSuccessRate: Math.round((discordSamples.length / 3) * 100),
     robloxTls: robloxRes,
-    gamePingDeltaMs: 0, // Hedef dışı trafik hiçbir zaman tünele/proxy'ye girmediği için 0 ms
-    speedPenaltyPercent: 0
+    // Yalnızca yerel proxy çalışırken ölçülebilir; ölçülemezse null
+    proxyOverhead: proxyActive ? await measureProxyOverhead(proxyPort) : null
   };
 }
 
 module.exports = {
   TelemetryMonitor,
   runPingImpactBenchmark,
+  measureProxyOverhead,
   calcStats
 };
