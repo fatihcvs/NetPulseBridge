@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NetPulse Bridge</string>
+    <string name="tile_label">NetPulse</string>
+    <string name="notification_channel">NetPulse Köprü Durumu</string>
+    <string name="notification_title">NetPulse Bridge Aktif</string>
+    <string name="notification_text">Uzak VPN yok • Sadece Discord/Roblox korunuyor</string>
+    <string name="action_stop">Durdur</string>
+</resources>

@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:;" />
+  <title>NetPulse Bridge</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sol Menü -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo" id="sidebarDot">
+          <img src="assets/logo.png" alt="NetPulse Bridge" class="brand-logo-img" />
+        </div>
+        <div class="brand-text">
+          <div class="brand-name">NetPulse Bridge</div>
+          <div class="brand-sub">Sıfır Ping • D:\ Taşınabilir</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-view="dashboard">
+          <span class="nav-icon">◉</span>
+          <span>Genel Bakış</span>
+        </button>
+        <button class="nav-item" data-view="engine">
+          <span class="nav-icon">⚙</span>
+          <span>Motor &amp; Strateji</span>
+        </button>
+        <button class="nav-item" data-view="mobile">
+          <span class="nav-icon">📱</span>
+          <span>Mobil &amp; Android</span>
+        </button>
+        <button class="nav-item" data-view="scope">
+          <span class="nav-icon">◈</span>
+          <span>Kapsam &amp; Kurallar</span>
+        </button>
+        <button class="nav-item" data-view="diagnostics">
+          <span class="nav-icon">⚡</span>
+          <span>Tanılama &amp; Test</span>
+        </button>
+        <button class="nav-item" data-view="logs">
+          <span class="nav-icon">≡</span>
+          <span>Canlı Kayıtlar</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="pill-row">
+          <span class="badge" id="badgeAdmin">Standart Mod</span>
+          <span class="badge badge-info" id="badgeMode">Yerel Proxy</span>
+        </div>
+        <button class="btn-ghost-sm" id="btnRestartAdmin" style="display:none;">
+          🛡 Yönetici Olarak Yeniden Başlat
+        </button>
+      </div>
+    </aside>
+
+    <!-- Ana İçerik -->
+    <main class="main-content">
+      <div class="toast-container" id="toastContainer"></div>
+
+      <!-- 1. GENEL BAKIŞ -->
+      <section class="view active" id="view-dashboard">
+        <header class="view-header">
+          <div>
+            <h1>Bağlantı Merkezi</h1>
+            <p class="subtitle">Yalnızca Discord ve isteğe bağlı Roblox trafiği işlenir. Oyun pingin ve hızın etkilenmez.</p>
+          </div>
+          <button class="btn-primary" id="btnLaunchDiscord">
+            🚀 Discord'u Başlat
+          </button>
+        </header>
+
+        <div class="hero-grid">
+          <div class="card hero-orb-card">
+            <button class="connect-orb state-idle" id="btnConnectOrb">
+              <div class="orb-ring"></div>
+              <div class="orb-inner">
+                <span class="orb-power">⏻</span>
+                <span class="orb-label" id="orbLabel">BAĞLAN</span>
+              </div>
+            </button>
+            <div class="orb-status-text" id="orbStatusText">Bağlantı Hazır</div>
+            <div class="orb-status-sub" id="orbStatusSub">Tek tıkla Discord ve Roblox erişimini aç</div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="card kpi-card">
+              <div class="kpi-label">Oyun / Genel Ping</div>
+              <div class="kpi-value" id="kpiGamePing">-- <small>ms</small></div>
+              <div class="kpi-sub">Doğrudan ölçüm (0 ms etki)</div>
+            </div>
+            <div class="card kpi-card">
+              <div class="kpi-label">Discord Ping</div>
+              <div class="kpi-value accent-cyan" id="kpiDiscordPing">-- <small>ms</small></div>
+              <div class="kpi-sub" id="kpiDiscordSub">TLS el sıkışma süresi</div>
+            </div>
+            <div class="card kpi-card">
+              <div class="kpi-label">Jitter / Kararlılık</div>
+              <div class="kpi-value accent-indigo" id="kpiJitter">-- <small>ms</small></div>
+              <div class="kpi-sub" id="kpiStability">Kararlılık: --%</div>
+            </div>
+            <div class="card kpi-card">
+              <div class="kpi-label">Aktif Bağlantı</div>
+              <div class="kpi-value" id="kpiConns">0</div>
+              <div class="kpi-sub" id="kpiBytes">↑ 0 KB • ↓ 0 KB</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card chart-card">
+          <div class="chart-header">
+            <div class="chart-title">Canlı Gecikme Grafiği (Son 30 Ölçüm)</div>
+            <div class="chart-legend">
+              <span><i class="dot dot-emerald"></i> Oyun / Genel Ping</span>
+              <span><i class="dot dot-cyan"></i> Discord TLS Ping</span>
+            </div>
+          </div>
+          <canvas id="pingChart" width="900" height="190"></canvas>
+        </div>
+
+        <div class="quick-toggles-grid">
+          <label class="card toggle-card">
+            <div>
+              <div class="toggle-title">Roblox 0-Ping Dahil</div>
+              <div class="toggle-desc">rbxcdn.com ve oyun UDP hariç</div>
+            </div>
+            <input type="checkbox" class="switch" id="toggleRobloxQuick" />
+          </label>
+          <label class="card toggle-card">
+            <div>
+              <div class="toggle-title">Mobil LAN Köprüsü</div>
+              <div class="toggle-desc">Aynı Wi-Fi'dan telefon/tablet</div>
+            </div>
+            <input type="checkbox" class="switch" id="toggleLanQuick" />
+          </label>
+          <label class="card toggle-card">
+            <div>
+              <div class="toggle-title">Oto-İyileştirme (Watchdog)</div>
+              <div class="toggle-desc">Kopmada strateji değiştirir</div>
+            </div>
+            <input type="checkbox" class="switch" id="toggleWatchdogQuick" />
+          </label>
+        </div>
+      </section>
+
+      <!-- 2. MOTOR & STRATEJİ -->
+      <section class="view" id="view-engine">
+        <header class="view-header">
+          <div>
+            <h1>Motor &amp; Strateji</h1>
+            <p class="subtitle">İSS'nize en uygun sıfır gecikmeli DPI aşım motorunu ve TLS parçalama yöntemini seçin.</p>
+          </div>
+          <button class="btn-accent" id="btnAutoTune">✨ Akıllı Oto-Ayar</button>
+        </header>
+
+        <div class="two-col">
+          <div class="card mode-card" id="modeCardProxy" data-mode="proxy">
+            <div class="mode-badge">Önerilen • Yönetici İzinsiz</div>
+            <h3>Sürücüsüz Yerel Proxy</h3>
+            <p>127.0.0.1 üzerinde çalışan yerleşik HTTP CONNECT + SOCKS5 motoru. Discord'u özel bayrakla başlatır, oyunlara ve diğer uygulamalara hiç dokunmaz.</p>
+            <div class="mode-meta">• Anında çalışır • Sistem sürücüsü yok • LAN Paylaşımı destekler</div>
+          </div>
+
+          <div class="card mode-card" id="modeCardTun" data-mode="tun">
+            <div class="mode-badge badge-indigo">Yönetici Modu • Ses + Roblox</div>
+            <h3>Hibrit Kapsamlı TUN (sing-box)</h3>
+            <p>Sadece Discord IP bloğunu (162.159.128.0/17) ve Roblox FakeIP'yi sanal adaptörden geçirir. Discord sesli sohbet (UDP) tam desteklidir.</p>
+            <div class="mode-meta">• rbxcdn.com &amp; oyun UDP hariç • dns.final = system</div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3>TLS Parçalama Stratejisi</h3>
+            <div class="radio-group" id="strategyGroup">
+              <button class="chip" data-strategy="record">TLS Record Split (Önerilen)</button>
+              <button class="chip" data-strategy="both">Hibrit (Record + TCP)</button>
+              <button class="chip" data-strategy="segment">TCP Segment Split</button>
+            </div>
+            <p class="hint mt-2">ClientHello paketinin yalnızca ilk SNI alanı bölünür; el sıkışma sonrası tüm akış doğal hızında akar.</p>
+          </div>
+
+          <div class="card">
+            <h3>Şifreli DNS (DoH) Sunucusu</h3>
+            <select id="selectDoh" class="select-input">
+              <option value="auto">Otomatik (En Hızlısı)</option>
+              <option value="1.1.1.1">Cloudflare (1.1.1.1)</option>
+              <option value="1.0.0.1">Cloudflare Yedek (1.0.0.1)</option>
+              <option value="8.8.8.8">Google DNS (8.8.8.8)</option>
+              <option value="8.8.4.4">Google Yedek (8.8.4.4)</option>
+            </select>
+            <p class="hint mt-2" id="lblPreferredDoh">Seçili en hızlı DoH: --</p>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3>sing-box TUN Motoru</h3>
+            <p class="hint" id="lblSingBoxStatus">Durum kontrol ediliyor...</p>
+            <div class="progress-bar" id="singboxProgress" style="display:none;">
+              <div class="progress-fill" id="singboxProgressFill"></div>
+            </div>
+            <div class="btn-row mt-2">
+              <button class="btn-secondary" id="btnDownloadSingBox">⬇ sing-box İndir / Güncelle</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Windows Otomasyonu</h3>
+            <p class="hint mt-1" id="lblAutostartStatus">Başlangıç görevi: Kontrol ediliyor...</p>
+            <label class="inline-check">
+              <input type="checkbox" id="chkAutoTrigger" />
+              <span>Discord açıldığında otomatik bağlan</span>
+            </label>
+            <label class="inline-check">
+              <input type="checkbox" id="chkMinimizeTray" />
+              <span>Kapatınca sistem tepsisine küçült</span>
+            </label>
+            <div class="btn-row mt-2">
+              <button class="btn-secondary" id="btnInstallAutostart">Başlangıç Görevi Kur</button>
+              <button class="btn-ghost-sm" id="btnRemoveAutostart">Görevi Kaldır</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. MOBİL & ANDROİD -->
+      <section class="view" id="view-mobile">
+        <header class="view-header">
+          <div>
+            <h1>Mobil &amp; Android Desteği</h1>
+            <p class="subtitle">Telefon ve tablet kullanıcıları VPN açmadan sıfır ping ile Discord ve Roblox'a bağlanabilir.</p>
+          </div>
+        </header>
+
+        <div class="card highlight-card">
+          <div class="card-split">
+            <div>
+              <div class="mode-badge">Bölüm A • Uygulama Kurmadan Anında</div>
+              <h3>Ev Ağı Mobil Köprüsü (LAN Wi-Fi Paylaşımı)</h3>
+              <p class="hint">Aynı Wi-Fi ağındaki Android/iOS telefon ve tabletler, bu bilgisayarı yerel köprü olarak kullanır. Yalnızca yerel ağ IP'lerine izin verilir.</p>
+            </div>
+            <label class="switch-wrap">
+              <input type="checkbox" class="switch" id="toggleLanMobile" />
+            </label>
+          </div>
+
+          <div class="lan-info-box mt-3">
+            <div class="lan-addr-col">
+              <div class="kpi-label">Telefon Wi-Fi Proxy Sunucusu</div>
+              <div class="lan-endpoint" id="lblLanIp">--</div>
+            </div>
+            <div class="lan-addr-col">
+              <div class="kpi-label">Port</div>
+              <div class="lan-endpoint" id="lblLanPort">10808</div>
+            </div>
+            <div class="lan-addr-col">
+              <div class="kpi-label">LAN Bağlantı</div>
+              <div class="lan-endpoint accent-cyan" id="lblLanCount">0</div>
+            </div>
+            <div class="btn-row">
+              <button class="btn-secondary" id="btnCopyLanIp">IP Kopyala</button>
+              <button class="btn-secondary" id="btnCopyLanPort">Port Kopyala</button>
+              <button class="btn-ghost-sm" id="btnAllowFirewall">Güvenlik Duvarı İzni</button>
+            </div>
+          </div>
+
+          <div class="steps-grid mt-3">
+            <div class="step-box">
+              <div class="step-num">1</div>
+              <div><strong>Wi-Fi Ayarları</strong><br/>Android: Ayarlar → Ağ → Wi-Fi → Bağlı ağın dişli simgesi → Düzenle</div>
+            </div>
+            <div class="step-box">
+              <div class="step-num">2</div>
+              <div><strong>Manuel Proxy Seç</strong><br/>Proxy: <code>El ile (Manual)</code> seçin ve yukarıdaki IP ile Port değerini girin.</div>
+            </div>
+            <div class="step-box">
+              <div class="step-num">3</div>
+              <div><strong>Kaydet &amp; Discord Aç</strong><br/>Uzak VPN yok! Oyun pinginiz telefonunuzda da değişmez.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mt-3">
+          <div class="card-split">
+            <div>
+              <div class="mode-badge badge-indigo">Bölüm B • 4G / 5G / Wi-Fi Bağımsız</div>
+              <h3>Bağımsız Android Uygulaması (Kotlin + Jetpack Compose)</h3>
+              <p class="hint">
+                Bilgisayar kapalıyken ve mobil veride bile çalışır! Android'in yerel <code>VpnService</code> arayüzünü
+                <strong>uzak VPN sunucusu olmadan</strong> sadece <code>com.discord</code> ve isteğe bağlı
+                <code>com.roblox.client</code> uygulamaları için kullanır (diğer oyun ve uygulamalar 0 ms doğrudan gider).
+              </p>
+              <div class="mode-meta mt-2">
+                • Konum: <code>D:\NetPulseBridge\android</code><br/>
+                • Bulut APK Derleyici: <code>.github/workflows/build-android-apk.yml</code> (PC'ye Android SDK kurmadan GitHub Actions üzerinden tek tıkla <code>.apk</code> üretir)
+              </div>
+            </div>
+            <div>
+              <button class="btn-primary" id="btnOpenAndroidFolder">📂 Android Projesini Aç</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. KAPSAM & KURALLAR -->
+      <section class="view" id="view-scope">
+        <header class="view-header">
+          <div>
+            <h1>Kapsam &amp; Alan Adı Kuralları</h1>
+            <p class="subtitle">Hangi servislerin hız/ping korumalı olarak işleneceğini yönetin.</p>
+          </div>
+        </header>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-split">
+              <h3>Discord Profili</h3>
+              <span class="badge badge-ok">Her Zaman Aktif</span>
+            </div>
+            <p class="hint mt-1">IP aralığı: <code>162.159.128.0/17</code> (12 alan adı)</p>
+            <div class="tag-list mt-2" id="discordTags"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-split">
+              <h3>Roblox 0-Ping Profili</h3>
+              <input type="checkbox" class="switch" id="toggleRobloxScope" />
+            </div>
+            <p class="hint mt-1">
+              Yalnızca <code>roblox.com</code> ve <code>robloxlabs.com</code> FakeIP ile işlenir.
+              <strong>rbxcdn.com</strong> (indirme CDN) ve <strong>128.116.0.0/16</strong> (oyun UDP sunucuları)
+              bilinçli olarak hariç tutulur.
+            </p>
+          </div>
+        </div>
+
+        <div class="card mt-3">
+          <h3>Özel Alan Adları</h3>
+          <div class="input-row mt-2">
+            <input type="text" id="inputCustomDomain" class="text-input" placeholder="ornek.com veya https://ornek.com" />
+            <button class="btn-primary" id="btnAddDomain">+ Ekle</button>
+          </div>
+          <div class="tag-list mt-2" id="customDomainTags"></div>
+        </div>
+
+        <div class="card mt-3" id="conflictCard">
+          <div class="card-split">
+            <h3>Çakışan Arka Plan Servisleri (Salt Okunur Kontrol)</h3>
+            <button class="btn-secondary" id="btnRefreshConflicts">Yenile</button>
+          </div>
+          <div id="conflictList" class="mt-2 hint">Henüz taranmadı.</div>
+        </div>
+      </section>
+
+      <!-- 5. TANILAMA & TEST -->
+      <section class="view" id="view-diagnostics">
+        <header class="view-header">
+          <div>
+            <h1>Tanılama &amp; Ping Kanıt Testi</h1>
+            <p class="subtitle">İSS DNS zehirlenmesini, en hızlı DoH sunucusunu ve oyun pingi etkisini ölçün.</p>
+          </div>
+          <div class="btn-row">
+            <button class="btn-primary" id="btnRunDiagnostics">🔍 Tam Tanılama</button>
+            <button class="btn-accent" id="btnRunBenchmark">⚡ Ping Etkisi Testi</button>
+          </div>
+        </header>
+
+        <div class="diag-grid" id="diagResults">
+          <div class="card empty-card">
+            <p>Sonuçları görmek için <strong>Tam Tanılama</strong> butonuna tıklayın.</p>
+          </div>
+        </div>
+
+        <div class="card mt-3" id="benchmarkCard">
+          <h3>Ping &amp; Hız Etkisi Kanıt Testi</h3>
+          <div id="benchmarkResult" class="mt-2 hint">Henüz ölçüm yapılmadı.</div>
+        </div>
+      </section>
+
+      <!-- 6. CANLI KAYITLAR -->
+      <section class="view" id="view-logs">
+        <header class="view-header">
+          <div>
+            <h1>Canlı Sistem Kayıtları</h1>
+            <p class="subtitle">Motor olayları, otomatik iyileştirme ve bağlantı ölçümleri.</p>
+          </div>
+          <div class="btn-row">
+            <button class="btn-secondary" id="btnCopyLogs">📋 Kopyala</button>
+            <button class="btn-ghost-sm" id="btnClearLogs">Temizle</button>
+          </div>
+        </header>
+        <div class="card log-card" id="logStream"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

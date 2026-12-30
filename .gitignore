@@ -1,0 +1,13 @@
+node_modules/
+/App/
+/bin/
+/data/
+/release/
+.cache/
+.verify-install/
+android/local.properties
+android/keystore.properties
+android/*.jks
+android/app/build/
+android/.gradle/
+android/app/libs/*.aar

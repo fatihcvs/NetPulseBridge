@@ -1,0 +1,103 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const { normalizeDomain } = require('./domains');
+const { getDataDir } = require('./app-paths');
+
+const DEFAULT_CONFIG = Object.freeze({
+  mode: 'proxy', // 'proxy' | 'tun'
+  strategy: 'record', // 'record' | 'segment' | 'both'
+  dohServer: 'auto', // 'auto' | '1.1.1.1' | '1.0.0.1' | '8.8.8.8' | '8.8.4.4'
+  includeRoblox: true,
+  customDomains: [],
+  proxyPort: 10808,
+  lanShareEnabled: false,
+  watchdogEnabled: true,
+  autoTriggerDiscord: false,
+  minimizeToTray: true,
+  tunTaskAutostart: false
+});
+
+function getDefaultConfigPath() {
+  return path.join(getDataDir(), 'config.json');
+}
+
+function sanitizeConfig(raw) {
+  const merged = { ...DEFAULT_CONFIG, ...(raw && typeof raw === 'object' ? raw : {}) };
+  if (!['proxy', 'tun'].includes(merged.mode)) merged.mode = DEFAULT_CONFIG.mode;
+  if (!['record', 'segment', 'both'].includes(merged.strategy)) merged.strategy = DEFAULT_CONFIG.strategy;
+  if (typeof merged.dohServer !== 'string' || !merged.dohServer.trim()) merged.dohServer = 'auto';
+  merged.includeRoblox = Boolean(merged.includeRoblox);
+  merged.lanShareEnabled = Boolean(merged.lanShareEnabled);
+  merged.watchdogEnabled = Boolean(merged.watchdogEnabled);
+  merged.autoTriggerDiscord = Boolean(merged.autoTriggerDiscord);
+  merged.minimizeToTray = Boolean(merged.minimizeToTray);
+  merged.tunTaskAutostart = Boolean(merged.tunTaskAutostart);
+
+  const port = Number(merged.proxyPort);
+  merged.proxyPort = Number.isInteger(port) && port >= 1024 && port <= 65535 ? port : DEFAULT_CONFIG.proxyPort;
+
+  const cleanedDomains = [];
+  if (Array.isArray(merged.customDomains)) {
+    for (const d of merged.customDomains) {
+      const norm = normalizeDomain(d);
+      if (norm && !cleanedDomains.includes(norm)) cleanedDomains.push(norm);
+    }
+  }
+  merged.customDomains = cleanedDomains;
+  return merged;
+}
+
+class ConfigStore {
+  constructor(configPath = getDefaultConfigPath()) {
+    this.configPath = configPath;
+    this.data = this._load();
+  }
+
+  _load() {
+    try {
+      if (fs.existsSync(this.configPath)) {
+        const text = fs.readFileSync(this.configPath, 'utf8');
+        return sanitizeConfig(JSON.parse(text));
+      }
+    } catch {
+      // Bozuk config durumunda varsayılanlara dön
+    }
+    return sanitizeConfig(DEFAULT_CONFIG);
+  }
+
+  getAll() {
+    return { ...this.data, customDomains: [...this.data.customDomains] };
+  }
+
+  update(patch) {
+    const next = sanitizeConfig({ ...this.data, ...(patch || {}) });
+    this.data = next;
+    this._save();
+    return this.getAll();
+  }
+
+  reset() {
+    this.data = sanitizeConfig(DEFAULT_CONFIG);
+    this._save();
+    return this.getAll();
+  }
+
+  _save() {
+    try {
+      const dir = path.dirname(this.configPath);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(this.configPath, JSON.stringify(this.data, null, 2), 'utf8');
+    } catch {
+      // Yazma hatası sessizce yutulmasın diye çağıranlar loglayabilir
+    }
+  }
+}
+
+module.exports = {
+  DEFAULT_CONFIG,
+  ConfigStore,
+  sanitizeConfig,
+  getDefaultConfigPath
+};
